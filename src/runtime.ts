@@ -44,6 +44,9 @@ export const cameraSourceCapabilityVersion = 1 as const;
  */
 export type Flip = 'none' | 'horizontal' | 'vertical' | 'both';
 
+/** Clockwise degrees from the camera's video pixels into the host's stage coordinates. */
+export type CameraFrameRotation = 0 | 90 | 180 | 270 | -90 | -180 | -270;
+
 /** What taking a lease needs, however the stream behind it was obtained. */
 export interface CameraLeaseOptions {
   /** Free text naming the caller. Appears in diagnostics; never used to decide anything. */
@@ -86,12 +89,8 @@ export interface CameraFrameSource {
   /**
    * How the stage preview is being drawn, which says nothing about the pixels.
    *
-   * The frames behind it are always the ones the camera captured: drawing a preview turned over is
-   * a rendering transform and never reaches them. A consumer that reads this as a statement about
-   * the image and flips its coordinates to compensate feeds a solve reflected input, and the pose
-   * that comes back is a left-right reflection whose reprojection error stays small.
-   *
-   * Read it when drawing something that sits next to the preview and should match it.
+   * The preview applies this flip after any configured frame rotation. The flip only affects
+   * rendering. Use it to align an overlay with the preview.
    */
   readonly previewFlip: Flip;
   readonly deviceId: string;
@@ -162,6 +161,17 @@ import type {CameraCaptureOptions, CameraSnapshot} from './snapshot.js';
  */
 export interface CameraSourceRuntime {
   acquireCamera(options?: CameraAcquireOptions): Promise<CameraLease>;
+  /**
+   * Opt a camera id into shared frame rotation before acquiring or adopting it. Pass the angle
+   * needed to bring browser-provided video pixels into stage coordinates. Update the angle while
+   * running, including to zero, and every lease keeps the same video element. Set `null` to reset
+   * the current output to zero and restore direct capture on the next start. The setting belongs
+   * to the runtime.
+   *
+   * The rotated video feeds the preview, frame source and snapshots. Calibration still describes
+   * native camera pixels. Use an unrotated session when solving or applying a calibration.
+   */
+  setCameraFrameRotation?(cameraId: string, rotation: CameraFrameRotation | null): void;
   /**
    * Shares a stream the caller already obtained, instead of opening a camera.
    *

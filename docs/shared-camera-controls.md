@@ -18,3 +18,9 @@ Camera Sourceのruntime上の拡張インスタンスは`registerCameraControls(
 
 
 Packager HTMLの入口は操作列の有無・file://・全画面に依存しない共通Dockを使う。標準設定は下・自動非表示ON。Dock本体の責務はapp-shell #16、カメラ設定・許可の責務は本拡張にある。Camera Source 0.19.0はapp-shell 0.3.0をビルド依存として完全固定し、配布extensionへ内包する。runtime/profile等の純粋entryは第三者runtime importを持たない。
+
+## ステージに合わせた映像の回転
+
+ステージを回転させるホストは、撮影開始前に `setCameraFrameRotation?.('pose', angle)` で共有カメラの回転を有効にする。角度は、ブラウザーから届いた映像をステージの座標系に合わせるために必要な時計回りの度数で指定する。`90` は時計回り、`-90` は反時計回りの90度に当たる。開始時点で補正が不要でも、撮影中に補正を使う場合は開始前に `0` を設定する。
+
+ステージの向きが変わるたびにホストが角度を更新する。Camera Source は同じ video 要素に回転後の映像を供給し、ポーズ認識とプレビューはその要素を共有する。プレビューの左右反転は回転の後に適用する。`setCameraFrameRotation?.('pose', null)` を呼ぶと補正角が0度に戻り、次回の撮影は従来の入力経路を使う。回転にはブラウザーの canvas 映像キャプチャが必要で、カメラ校正には既定の入力経路を使う。 [Issue #115](https://github.com/kubohiroya/turbowarp-camera-source/issues/115)

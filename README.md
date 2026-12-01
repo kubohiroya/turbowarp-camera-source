@@ -44,13 +44,13 @@ the original description when no translation is available. Translation does not 
 Load this URL as an unsandboxed custom extension:
 
 ```text
-https://cdn.jsdelivr.net/npm/@kubohiroya/turbowarp-camera-source@0.25.1/dist/camera-source.js
+https://cdn.jsdelivr.net/npm/@kubohiroya/turbowarp-camera-source@0.26.0/dist/camera-source.js
 ```
 
 For npm hosts:
 
 ```bash
-pnpm add @kubohiroya/turbowarp-camera-source@0.25.1
+pnpm add @kubohiroya/turbowarp-camera-source@0.26.0
 ```
 
 ## Quick start
@@ -571,6 +571,10 @@ The display path avoids explicit CPU readback, but it does not promise end-to-en
 browser-internal color conversion and GPU transfer may still occur. The preview is private and
 noninteractive; it is intended for display, not Scratch touching or color-sensing queries.
 
+### Stage-aligned camera frames
+
+Before acquiring a camera role, call `setCameraFrameRotation?.('pose', angle)` on the Camera Source runtime. Use clockwise degrees to map the browser's video pixels into stage coordinates. Set `0` initially if the stage may rotate later. Update the angle during capture to keep the same video element for recognition, preview and still images. Call with `null` to reset the angle to zero and use direct capture on the next start. Use direct capture for calibration. [Host setup](docs/shared-camera-controls.md#ステージに合わせた映像の回転)
+
 ### Still images
 
 A consumer that wants a file rather than pixels — an asset store, a download, a server publishing
@@ -636,7 +640,7 @@ const assessment = calibration.assessProfile("pose");
 
 **Frame capture time.** `getFrameSource()` also carries `frameTime` once the camera has presented a frame: `timestampUs` in microseconds since the Unix epoch on the page's monotonic clock, `source` (`capture` for `captureTime` from `requestVideoFrameCallback`, `presentation` where the browser reports only `presentationTime`), and `presentedFrames`, which tells a frame already used from a new one. Cameras on one page share that clock, so their frames can be lined up directly; it is not synchronized with any other computer. Take the frame source immediately before reading pixels: the time belongs to the frame presented when the source was taken. Absent means unknown, never now.
 
-**Turning the preview over does not turn the frames over.** `getFrameSource()` reports `previewFlip`, which describes how the stage is drawing the image and nothing else; the frames behind it are always the ones the camera captured. Coordinates picked off a flipped preview must be turned back before they are used with these frames — a solve fed the preview's coordinates converges on a left-right reflected pose and reports a small reprojection error while doing it. `horizontal` is the left-right mirror, matching `cv::flip(…, 1)`, ffmpeg's `hflip` and CSS `scaleX(-1)`; rotation is a separate concern and is deliberately not folded into the same enum.
+**Preview mirroring applies after frame rotation.** `getFrameSource()` reports `previewFlip` so consumers can align an overlay with the stage. Undo the flip before using points from the preview with the shared frame. A calibration solve uses direct camera frames in their native coordinates. `horizontal` is the left-right mirror used by `cv::flip(…, 1)`, ffmpeg's `hflip` and CSS `scaleX(-1)`.
 
 **Import these declarations rather than re-writing them.** The contract is published as its own
 entry point, so a consumer states what it expects and finds out at build time when that changes.

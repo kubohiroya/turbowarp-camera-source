@@ -53,13 +53,15 @@ export function frameTimeFrom(
 export class FrameTimeWatcher {
   private readonly element: FrameCallbackElement;
   private readonly timeOriginMs: number;
+  private readonly useCaptureTime: boolean;
   private handle: number | undefined;
   private frame: CameraFrameTime | undefined;
   private disposed = false;
 
-  public constructor(element: FrameCallbackElement, timeOriginMs: number) {
+  public constructor(element: FrameCallbackElement, timeOriginMs: number, useCaptureTime = true) {
     this.element = element;
     this.timeOriginMs = timeOriginMs;
+    this.useCaptureTime = useCaptureTime;
     this.schedule();
   }
 
@@ -79,7 +81,10 @@ export class FrameTimeWatcher {
     if (this.disposed || typeof this.element.requestVideoFrameCallback !== 'function') return;
     this.handle = this.element.requestVideoFrameCallback((_now, metadata) => {
       this.handle = undefined;
-      this.frame = frameTimeFrom(metadata as VideoFrameMetadataLike, this.timeOriginMs, this.frame);
+      // A generated track can supply a capture time of its own, after the camera captured it.
+      const {presentedFrames, presentationTime} = metadata;
+      const timing = this.useCaptureTime ? metadata : {presentedFrames, presentationTime};
+      this.frame = frameTimeFrom(timing, this.timeOriginMs, this.frame);
       this.schedule();
     });
   }

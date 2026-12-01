@@ -144,6 +144,96 @@ describe('CameraSourceExtension', () => {
     expect(Scratch.vm.runtime.ext_kubohiroyacamerasource).toBe(extension);
   });
 
+  it('shares a stable rotated video across recognition and preview leases', async () => {
+    const cameraStream = stream('pose-device');
+    const outputStream = stream('canvas');
+    const cancelVideoFrameCallback = vi.fn();
+    const source = Object.assign(video(), {
+      requestVideoFrameCallback: vi.fn(() => 9), cancelVideoFrameCallback
+    });
+    const output = video();
+    const context = {save: vi.fn(), restore: vi.fn(), translate: vi.fn(), rotate: vi.fn(), drawImage: vi.fn()};
+    const canvas = {
+      width: 0,
+      height: 0,
+      getContext: vi.fn(() => context),
+      captureStream: vi.fn(() => outputStream)
+    };
+    const {cameraRenderer, gl} = renderer();
+    const getUserMedia = vi.fn();
+    vi.stubGlobal('Scratch', scratch({renderer: cameraRenderer, requestRedraw: vi.fn()}));
+    vi.stubGlobal('navigator', {mediaDevices: {getUserMedia}});
+    vi.stubGlobal('document', {
+      createElement: vi.fn().mockReturnValueOnce(source).mockReturnValueOnce(canvas).mockReturnValueOnce(output)
+    });
+
+    const extension = new CameraSourceExtension();
+    extension.setCameraFrameRotation('pose', 90);
+    const recognition = await extension.adoptCamera({cameraId: 'pose', stream: cameraStream});
+    const preview = await extension.acquireCamera({cameraId: 'pose', preview: true, previewFlip: 'horizontal'});
+    expect(recognition.getFrameSource()).toMatchObject({element: output, deviceId: 'pose-device'});
+    expect(preview.getFrameSource().previewFlip).toBe('horizontal');
+    cameraRenderer._allSkins[0]?.getTexture([100, 100]);
+    expect(gl.texImage2D).toHaveBeenCalledWith(
+      gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, output
+    );
+    expect([canvas.width, canvas.height]).toEqual([480, 640]);
+    expect(context.rotate).toHaveBeenLastCalledWith(Math.PI / 2);
+    expect(context.drawImage).toHaveBeenLastCalledWith(source, -320, -240);
+
+    extension.setCameraFrameRotation('pose', -90);
+    expect(context.rotate).toHaveBeenLastCalledWith(-Math.PI / 2);
+    extension.setCameraFrameRotation('pose', 180);
+    expect([canvas.width, canvas.height]).toEqual([640, 480]);
+    expect(context.rotate).toHaveBeenLastCalledWith(Math.PI);
+    extension.setCameraFrameRotation('pose', 0);
+    expect(context.rotate).toHaveBeenLastCalledWith(0);
+    expect(recognition.getFrameSource().element).toBe(output);
+    expect(preview.getFrameSource().element).toBe(output);
+    expect(getUserMedia).not.toHaveBeenCalled();
+    extension.setCameraFrameRotation('pose', 90);
+    extension.setCameraFrameRotation('pose', null);
+    expect(context.rotate).toHaveBeenLastCalledWith(0);
+    expect(recognition.getFrameSource().element).toBe(output);
+
+    await preview.release();
+    expect(outputStream.stop).not.toHaveBeenCalled();
+    await recognition.release();
+    expect(cancelVideoFrameCallback).toHaveBeenCalledWith(9);
+    expect(outputStream.stop).toHaveBeenCalledTimes(1);
+    expect(cameraStream.stop).not.toHaveBeenCalled();
+    expect(output.srcObject).toBeNull();
+    expect(source.srcObject).toBeNull();
+    vi.mocked(document.createElement).mockReturnValueOnce(source);
+    const restarted = await extension.adoptCamera({cameraId: 'pose', stream: cameraStream});
+    expect(restarted.getFrameSource().element).toBe(source);
+    await restarted.release();
+  });
+
+  it('detaches an adopted camera if rotated playback fails', async () => {
+    const cameraStream = stream('pose-device');
+    const outputStream = stream('canvas');
+    const source = Object.assign(video(), {
+      requestVideoFrameCallback: vi.fn(() => 9), cancelVideoFrameCallback: vi.fn()
+    });
+    const output = Object.assign(video(), {play: vi.fn().mockRejectedValue(new Error('output failed'))});
+    const context = {save() {}, restore() {}, translate() {}, rotate() {}, drawImage() {}};
+    vi.stubGlobal('document', {
+      createElement: vi.fn().mockReturnValueOnce(source).mockReturnValueOnce({
+        getContext: () => context, captureStream: () => outputStream
+      }).mockReturnValueOnce(output)
+    });
+    const extension = new CameraSourceExtension();
+    extension.setCameraFrameRotation('pose', 90);
+
+    await expect(extension.adoptCamera({cameraId: 'pose', stream: cameraStream})).rejects.toThrow('output failed');
+    expect(extension.isCameraRunning({CAMERA_ID: 'pose'})).toBe(false);
+    expect(source.cancelVideoFrameCallback).toHaveBeenCalledWith(9);
+    expect(outputStream.stop).toHaveBeenCalledTimes(1);
+    expect(cameraStream.stop).not.toHaveBeenCalled();
+    expect(source.srcObject).toBeNull();
+  });
+
   it('reports block metadata and inactive state', () => {
     const extension = new CameraSourceExtension();
     const info = extension.getInfo() as {name: string; blocks: Array<{text: string}>};

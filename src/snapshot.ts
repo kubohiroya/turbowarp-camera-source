@@ -25,17 +25,8 @@ export interface CameraCaptureOptions {
   maxWidth?: number;
   maxHeight?: number;
   /**
-   * How to turn the image over, defaulting to `none`: the camera's own capture.
-   *
-   * Not taken from the session's `previewFlip`, and this is the one decision here worth arguing
-   * about. The preview's flip is a drawing choice, and the frames behind it are always the ones the
-   * camera captured -- a profile's intrinsics describe that image, so a snapshot that silently
-   * mirrored itself would disagree with every calibration solved against the same camera, and
-   * disagree invisibly: a mirrored photograph of a room looks like a photograph of a room.
-   *
-   * A caller that wants what the operator was looking at -- a photo booth, a snapshot shown back to
-   * the person in frame -- asks for it, and can read `previewFlip` off the frame source to find out
-   * what that was.
+   * How to flip the shared frame after any configured rotation. Defaults to `none` independently
+   * of `previewFlip`. To capture the same flip as the preview, pass `getFrameSource().previewFlip`.
    */
   flip?: Flip;
 }

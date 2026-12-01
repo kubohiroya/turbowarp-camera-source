@@ -40,13 +40,13 @@ TurboWarp Camera Sourceは、MediaDevicesのカメラストリームを名前付
 次のURLをunsandboxed custom extensionとして読み込みます。
 
 ```text
-https://cdn.jsdelivr.net/npm/@kubohiroya/turbowarp-camera-source@0.25.1/dist/camera-source.js
+https://cdn.jsdelivr.net/npm/@kubohiroya/turbowarp-camera-source@0.26.0/dist/camera-source.js
 ```
 
 npm hostでは次を使います。
 
 ```bash
-pnpm add @kubohiroya/turbowarp-camera-source@0.25.1
+pnpm add @kubohiroya/turbowarp-camera-source@0.26.0
 ```
 
 ## 最初の使い方
@@ -194,6 +194,10 @@ Scratchのtouchingまたはcolor sensing用の画像sourceとしては扱いま�
 
 `cameraId`は`pose`や`qr`のような作品内の役割名です。`deviceId`を指定すると、その役割をブラウザが公開する特定のカメラデバイスへ割り当てられます。各カメラは最後のleaseが解放されるまで維持されます。
 
+### ステージに合わせたカメラ映像の回転
+
+カメラを取得する前に、Camera Source の実行時APIへ `setCameraFrameRotation?.('pose', angle)` を呼び出します。角度は、ブラウザーの映像をステージの座標に合わせるために必要な時計回りの度数です。撮影開始後に回転する場合は、初期角を `0` にしておきます。撮影中の角度変更でも同じ video 要素を使い続け、認識、プレビュー、静止画に反映されます。`null` で角度を0度に戻し、次回からカメラの映像を直接受け取れます。校正には直接取得した映像を使います。 [ホスト側の設定](docs/shared-camera-controls.md#ステージに合わせた映像の回転)
+
 ### 静止画の取得
 
 画素ではなくファイルが欲しいconsumer——アセット管理、ダウンロード、最新フレームを配るサーバ——は、leaseに
@@ -245,7 +249,7 @@ const timer = setInterval(async () => {
 
 **フレームの撮影時刻。** カメラがフレームを1枚表示すると、`getFrameSource()`は`frameTime`も返す。`timestampUs`はページの単調時計でのUnix epochからのマイクロ秒、`source`は`requestVideoFrameCallback`の`captureTime`なら`capture`、ブラウザが`presentationTime`しか報告しなければ`presentation`、`presentedFrames`は使用済みのフレームと新しいフレームを見分けるための番号である。同じページのカメラは同じ時計を共有するので、フレームをそのまま並べて比べられる。ほかのコンピュータとは同期していない。時刻はframe sourceを取得した時点で表示されていたフレームのものなので、画素を読む直前に取得すること。無いときは不明であって、現在時刻ではない。
 
-**previewを反転してもフレームは反転しない。** `getFrameSource()`が返す`previewFlip`は、stageがどう描いているかだけを述べる。その裏にあるフレームは常にカメラが撮ったままである。**反転表示したpreview上で拾った座標は、これらのフレームと使う前に戻さなければならない** — previewの座標をそのままsolveへ渡すと、左右反転した姿勢に収束し、しかも再投影誤差は小さいまま出る。`horizontal`は左右反転で、`cv::flip(…, 1)`・ffmpegの`hflip`・CSSの`scaleX(-1)`と同じ。回転は別の関心事なので、同じenumには混ぜていない。
+**プレビューの反転は映像の回転後に適用します。** `getFrameSource()` が返す `previewFlip` は、ステージ上の表示にオーバーレイを揃えるときに使います。プレビュー上の座標を共有フレームに使う場合は、表示の反転を戻します。校正ではカメラから直接取得した映像の座標を使います。`horizontal` は `cv::flip(…, 1)`、ffmpegの `hflip`、CSSの `scaleX(-1)` と同じ左右反転です。
 
 **契約は書き写さずimportすること。** 型は専用のentry pointとして公開してある。
 
