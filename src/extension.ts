@@ -38,6 +38,7 @@ import {
   cameraSourceRuntimeKey,
   type CameraAcquireOptions,
   type CameraAdoptOptions,
+  type CameraFrameRotation,
   type CameraFrameSource,
   type CameraLease,
   type CameraLeaseOptions
@@ -47,6 +48,7 @@ export type {
   CameraAcquireOptions,
   CameraAdoptOptions,
   CameraCaptureOptions,
+  CameraFrameRotation,
   CameraFrameSource,
   CameraLease,
   CameraLeaseOptions,
@@ -55,6 +57,7 @@ export type {
 } from './runtime';
 import {createVideoPreview, type CameraRenderer, type VideoPreview} from './video-preview';
 import {FrameTimeWatcher} from './frame-time';
+import {createRotatedCameraVideo, type RotatedCameraVideo} from './rotated-video';
 
 type BlockTypeName = 'COMMAND' | 'REPORTER' | 'BOOLEAN';
 type ArgumentTypeName = 'STRING';
@@ -98,6 +101,8 @@ interface CameraSession {
   active: boolean;
   stream: MediaStream | null;
   video: HTMLVideoElement | null;
+  frameRotation: CameraFrameRotation | null;
+  rotatedVideo: RotatedCameraVideo | null;
   preview: VideoPreview | null;
   startPromise: Promise<void> | null;
   activeDeviceId: string;
@@ -277,6 +282,7 @@ function cameraFailure(error: unknown): CameraFailure {
 
 export class CameraSourceExtension implements TurboWarpExtension {
   private readonly sessions = new Map<string, CameraSession>();
+  private readonly frameRotations = new Map<string, CameraFrameRotation>();
   private readonly blockLeases = new Map<string, CameraLease>();
   private readonly blockPreviewLeases = new Map<string, BlockPreviewLease>();
   private readonly blockPreviewRevisions = new Map<string, number>();
@@ -387,12 +393,14 @@ export class CameraSourceExtension implements TurboWarpExtension {
   public cameraFrameWidth(args: {CAMERA_ID?: unknown} = {}): number {
     const session = this.sessions.get(normalizeId(args.CAMERA_ID));
     if (!session?.stream) return 0;
+    if (session.rotatedVideo) return session.rotatedVideo.element.videoWidth;
     return session.video?.videoWidth || this.trackSetting(session, 'width');
   }
 
   public cameraFrameHeight(args: {CAMERA_ID?: unknown} = {}): number {
     const session = this.sessions.get(normalizeId(args.CAMERA_ID));
     if (!session?.stream) return 0;
+    if (session.rotatedVideo) return session.rotatedVideo.element.videoHeight;
     return session.video?.videoHeight || this.trackSetting(session, 'height');
   }
 
@@ -409,6 +417,27 @@ export class CameraSourceExtension implements TurboWarpExtension {
     if (deviceId) options.deviceId = deviceId;
     const lease = await this.acquireCamera(options);
     this.blockLeases.set(cameraId, lease);
+  }
+
+  public setCameraFrameRotation(cameraId: string, rotation: CameraFrameRotation | null): void {
+    if (rotation !== null && ![0, 90, 180, 270, -90, -180, -270].includes(rotation)) {
+      throw new TypeError('Camera frame rotation must be a quarter turn in degrees, or null.');
+    }
+    const id = normalizeId(cameraId);
+    const session = this.sessions.get(id);
+    if (session?.frameRotation === null && rotation !== null) {
+      throw new Error('Enable camera frame rotation before opening the camera.');
+    }
+    if (session && session.frameRotation !== null) {
+      const outputRotation = rotation ?? 0;
+      session.rotatedVideo?.setRotation(outputRotation);
+      session.frameRotation = outputRotation;
+    }
+    if (rotation === null) {
+      this.frameRotations.delete(id);
+    } else {
+      this.frameRotations.set(id, rotation);
+    }
   }
 
   public async acquireCamera(options: CameraAcquireOptions = {}): Promise<CameraLease> {
@@ -471,7 +500,9 @@ export class CameraSourceExtension implements TurboWarpExtension {
         // Reads the session's own element, so the stream this lease already holds is the one
         // captured and no second camera is opened.
         if (released) throw new Error('This camera lease has been released.');
-        const video = this.sessions.get(session.cameraId) === session ? session.video : null;
+        const video = this.sessions.get(session.cameraId) === session
+          ? session.rotatedVideo?.element ?? session.video
+          : null;
         if (!video) throw new Error('Shared camera is not running.');
         return captureSnapshot(video, captureOptions);
       },
@@ -600,6 +631,7 @@ export class CameraSourceExtension implements TurboWarpExtension {
 
   private tearDown(): void {
     this.stopAllCameras();
+    this.frameRotations.clear();
     this.standaloneControls?.dispose();
     this.standaloneControls = null;
     // Only withdraw the capability if it is still the one this instance published. A reloaded
@@ -1222,6 +1254,8 @@ export class CameraSourceExtension implements TurboWarpExtension {
       active: true,
       stream: null,
       video: null,
+      frameRotation: this.frameRotations.get(cameraId) ?? null,
+      rotatedVideo: null,
       preview: null,
       startPromise: null,
       activeDeviceId: '',
@@ -1239,28 +1273,7 @@ export class CameraSourceExtension implements TurboWarpExtension {
    */
   private async adopt(session: CameraSession, stream: MediaStream): Promise<void> {
     session.adopted = true;
-    session.startPromise = (async () => {
-      let video: HTMLVideoElement | null = null;
-      try {
-        if (!session.active) throw new Error('Camera adoption was cancelled.');
-        video = document.createElement('video');
-        video.muted = true;
-        video.playsInline = true;
-        video.srcObject = stream;
-        await video.play();
-        if (!session.active) throw new Error('Camera adoption was cancelled.');
-        session.stream = stream;
-        session.video = video;
-        session.frameTimes = new FrameTimeWatcher(video, globalThis.performance?.timeOrigin ?? 0);
-        this.watchStreamEnd(session, stream);
-        this.updateActiveDevice(session);
-        this.cameraFailures.delete(session.cameraId);
-      } catch (error) {
-        // Detach only. These tracks belong to the caller even when attaching them failed.
-        if (video) video.srcObject = null;
-        throw error;
-      }
-    })();
+    session.startPromise = this.attachStream(session, stream, 'Camera adoption was cancelled.');
     try {
       await session.startPromise;
     } catch (error) {
@@ -1275,24 +1288,10 @@ export class CameraSourceExtension implements TurboWarpExtension {
   private async start(session: CameraSession, options: CameraAcquireOptions): Promise<void> {
     session.startPromise = (async () => {
       const stream = await mediaDevices().getUserMedia(videoConstraints(options));
-      let video: HTMLVideoElement | null = null;
       try {
-        if (!session.active) throw new Error('Camera acquisition was cancelled.');
-        video = document.createElement('video');
-        video.muted = true;
-        video.playsInline = true;
-        video.srcObject = stream;
-        await video.play();
-        if (!session.active) throw new Error('Camera acquisition was cancelled.');
-        session.stream = stream;
-        session.video = video;
-        session.frameTimes = new FrameTimeWatcher(video, globalThis.performance?.timeOrigin ?? 0);
-        this.watchStreamEnd(session, stream);
-        this.updateActiveDevice(session);
-        this.cameraFailures.delete(session.cameraId);
+        await this.attachStream(session, stream, 'Camera acquisition was cancelled.');
       } catch (error) {
         stream.getTracks().forEach((track) => track.stop());
-        if (video) video.srcObject = null;
         throw error;
       }
     })();
@@ -1303,6 +1302,44 @@ export class CameraSourceExtension implements TurboWarpExtension {
         this.stopCameraSession(session.cameraId);
       }
       this.cameraFailures.set(session.cameraId, cameraFailure(error));
+      throw error;
+    }
+  }
+
+  private async attachStream(
+    session: CameraSession,
+    stream: MediaStream,
+    cancelled: string
+  ): Promise<void> {
+    if (!session.active) throw new Error(cancelled);
+    const video = document.createElement('video');
+    video.muted = true;
+    video.playsInline = true;
+    let rotatedVideo: RotatedCameraVideo | null = null;
+    try {
+      video.srcObject = stream;
+      await video.play();
+      if (!session.active) throw new Error(cancelled);
+      const rotation = session.frameRotation;
+      if (rotation !== null) {
+        rotatedVideo = createRotatedCameraVideo(video, rotation);
+        session.rotatedVideo = rotatedVideo;
+        await rotatedVideo.element.play();
+        if (!session.active) throw new Error(cancelled);
+      }
+      session.stream = stream;
+      session.video = video;
+      session.frameTimes = new FrameTimeWatcher(
+        rotatedVideo?.element ?? video,
+        globalThis.performance?.timeOrigin ?? 0,
+        rotatedVideo === null
+      );
+      this.watchStreamEnd(session, stream);
+      this.updateActiveDevice(session);
+      this.cameraFailures.delete(session.cameraId);
+    } catch (error) {
+      rotatedVideo?.dispose();
+      video.srcObject = null;
       throw error;
     }
   }
@@ -1342,11 +1379,12 @@ export class CameraSourceExtension implements TurboWarpExtension {
   }
 
   private ensurePreview(session: CameraSession): void {
-    if (session.preview || !session.video) return;
+    const video = session.rotatedVideo?.element ?? session.video;
+    if (session.preview || !video) return;
     const runtime = Scratch.vm.runtime;
     session.preview = createVideoPreview(
       runtime.renderer as CameraRenderer | undefined,
-      session.video,
+      video,
       this.previewFlip(session),
       () => runtime.requestRedraw?.()
     );
@@ -1366,15 +1404,16 @@ export class CameraSourceExtension implements TurboWarpExtension {
   }
 
   private getFrameSource(session: CameraSession): CameraFrameSource {
-    if (!session.video || !session.stream) {
+    const video = session.rotatedVideo?.element ?? session.video;
+    if (!video || !session.stream) {
       throw new Error('Shared camera is not running.');
     }
     const frameTime = session.frameTimes?.latest();
     return Object.freeze({
       kind: 'video',
-      element: session.video,
-      width: session.video.videoWidth,
-      height: session.video.videoHeight,
+      element: video,
+      width: video.videoWidth,
+      height: video.videoHeight,
       previewFlip: this.previewFlip(session),
       deviceId: session.activeDeviceId,
       ...(frameTime === undefined ? {} : {frameTime})
@@ -1396,6 +1435,8 @@ export class CameraSourceExtension implements TurboWarpExtension {
     session.preview?.dispose();
     session.frameTimes?.dispose();
     session.frameTimes = null;
+    session.rotatedVideo?.dispose();
+    session.rotatedVideo = null;
     // An adopted stream is detached and left running. Stopping a track cannot be undone and takes
     // the frames away from every other consumer of that stream, so only the side that opened it can
     // know when that is right. A stream the camera button opened for a block is the exception:
