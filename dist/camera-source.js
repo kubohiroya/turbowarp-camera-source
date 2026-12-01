@@ -4167,10 +4167,11 @@ function frameTimeFrom(metadata, timeOriginMs, previous) {
 * no time, which a consumer has to treat as unknown rather than as now.
 */
 var FrameTimeWatcher = class {
-	constructor(element, timeOriginMs) {
+	constructor(element, timeOriginMs, useCaptureTime = true) {
 		this.disposed = false;
 		this.element = element;
 		this.timeOriginMs = timeOriginMs;
+		this.useCaptureTime = useCaptureTime;
 		this.schedule();
 	}
 	latest() {
@@ -4187,11 +4188,89 @@ var FrameTimeWatcher = class {
 		if (this.disposed || typeof this.element.requestVideoFrameCallback !== "function") return;
 		this.handle = this.element.requestVideoFrameCallback((_now, metadata) => {
 			this.handle = void 0;
-			this.frame = frameTimeFrom(metadata, this.timeOriginMs, this.frame);
+			const { presentedFrames, presentationTime } = metadata;
+			const timing = this.useCaptureTime ? metadata : {
+				presentedFrames,
+				presentationTime
+			};
+			this.frame = frameTimeFrom(timing, this.timeOriginMs, this.frame);
 			this.schedule();
 		});
 	}
 };
+function createRotatedCameraVideo(source, initialRotation) {
+	const canvas = document.createElement("canvas");
+	const drawing = canvas.getContext("2d", { alpha: false });
+	if (!drawing || typeof canvas.captureStream !== "function") throw new Error("Camera frame rotation requires canvas video capture.");
+	const context = drawing;
+	let rotation = initialRotation;
+	function drawFrame() {
+		const { videoWidth: width, videoHeight: height } = source;
+		if (!width || !height || source.readyState < 2) return;
+		const quarterTurn = Math.abs(rotation) % 180 === 90;
+		const outputWidth = quarterTurn ? height : width;
+		const outputHeight = quarterTurn ? width : height;
+		if (canvas.width !== outputWidth) canvas.width = outputWidth;
+		if (canvas.height !== outputHeight) canvas.height = outputHeight;
+		context.save();
+		try {
+			context.translate(outputWidth / 2, outputHeight / 2);
+			context.rotate(rotation * Math.PI / 180);
+			context.drawImage(source, -width / 2, -height / 2);
+		} finally {
+			context.restore();
+		}
+	}
+	drawFrame();
+	const element = document.createElement("video");
+	element.muted = true;
+	element.playsInline = true;
+	const stream = canvas.captureStream();
+	let cancelFrame;
+	let lastTime = source.currentTime;
+	let disposed = false;
+	function update() {
+		if (disposed) return;
+		if (typeof source.requestVideoFrameCallback === "function" || source.currentTime !== lastTime) {
+			drawFrame();
+			lastTime = source.currentTime;
+		}
+		schedule();
+	}
+	function schedule() {
+		if (typeof source.requestVideoFrameCallback === "function") {
+			const id = source.requestVideoFrameCallback(update);
+			cancelFrame = () => source.cancelVideoFrameCallback(id);
+		} else {
+			const id = requestAnimationFrame(update);
+			cancelFrame = () => cancelAnimationFrame(id);
+		}
+	}
+	function dispose() {
+		if (disposed) return;
+		disposed = true;
+		cancelFrame?.();
+		element.srcObject = null;
+		for (const track of stream.getTracks()) track.stop();
+	}
+	try {
+		element.srcObject = stream;
+		drawFrame();
+		schedule();
+	} catch (error) {
+		dispose();
+		throw error;
+	}
+	return {
+		element,
+		setRotation(nextRotation) {
+			if (disposed || nextRotation === rotation) return;
+			rotation = nextRotation;
+			drawFrame();
+		},
+		dispose
+	};
+}
 var blockDefinitions = block_definitions_default.blocks;
 var menuDefinitions = block_definitions_default.menus;
 /**
@@ -4333,6 +4412,7 @@ function cameraFailure(error) {
 var CameraSourceExtension = class {
 	constructor(options = {}) {
 		this.sessions = /* @__PURE__ */ new Map();
+		this.frameRotations = /* @__PURE__ */ new Map();
 		this.blockLeases = /* @__PURE__ */ new Map();
 		this.blockPreviewLeases = /* @__PURE__ */ new Map();
 		this.blockPreviewRevisions = /* @__PURE__ */ new Map();
@@ -4438,11 +4518,13 @@ var CameraSourceExtension = class {
 	cameraFrameWidth(args = {}) {
 		const session = this.sessions.get(normalizeId(args.CAMERA_ID));
 		if (!session?.stream) return 0;
+		if (session.rotatedVideo) return session.rotatedVideo.element.videoWidth;
 		return session.video?.videoWidth || this.trackSetting(session, "width");
 	}
 	cameraFrameHeight(args = {}) {
 		const session = this.sessions.get(normalizeId(args.CAMERA_ID));
 		if (!session?.stream) return 0;
+		if (session.rotatedVideo) return session.rotatedVideo.element.videoHeight;
 		return session.video?.videoHeight || this.trackSetting(session, "height");
 	}
 	cameraFrameRate(args = {}) {
@@ -4460,6 +4542,27 @@ var CameraSourceExtension = class {
 		if (deviceId) options.deviceId = deviceId;
 		const lease = await this.acquireCamera(options);
 		this.blockLeases.set(cameraId, lease);
+	}
+	setCameraFrameRotation(cameraId, rotation) {
+		if (rotation !== null && ![
+			0,
+			90,
+			180,
+			270,
+			-90,
+			-180,
+			-270
+		].includes(rotation)) throw new TypeError("Camera frame rotation must be a quarter turn in degrees, or null.");
+		const id = normalizeId(cameraId);
+		const session = this.sessions.get(id);
+		if (session?.frameRotation === null && rotation !== null) throw new Error("Enable camera frame rotation before opening the camera.");
+		if (session && session.frameRotation !== null) {
+			const outputRotation = rotation ?? 0;
+			session.rotatedVideo?.setRotation(outputRotation);
+			session.frameRotation = outputRotation;
+		}
+		if (rotation === null) this.frameRotations.delete(id);
+		else this.frameRotations.set(id, rotation);
 	}
 	async acquireCamera(options = {}) {
 		const cameraId = normalizeId(options.cameraId);
@@ -4508,7 +4611,7 @@ var CameraSourceExtension = class {
 			getFrameSource: () => this.getFrameSource(session),
 			captureFrame: async (captureOptions) => {
 				if (released) throw new Error("This camera lease has been released.");
-				const video = this.sessions.get(session.cameraId) === session ? session.video : null;
+				const video = this.sessions.get(session.cameraId) === session ? session.rotatedVideo?.element ?? session.video : null;
 				if (!video) throw new Error("Shared camera is not running.");
 				return captureSnapshot(video, captureOptions);
 			},
@@ -4585,6 +4688,7 @@ var CameraSourceExtension = class {
 	}
 	tearDown() {
 		this.stopAllCameras();
+		this.frameRotations.clear();
 		this.standaloneControls?.dispose();
 		this.standaloneControls = null;
 		const runtime = Scratch.vm.runtime;
@@ -5180,6 +5284,8 @@ var CameraSourceExtension = class {
 			active: true,
 			stream: null,
 			video: null,
+			frameRotation: this.frameRotations.get(cameraId) ?? null,
+			rotatedVideo: null,
 			preview: null,
 			startPromise: null,
 			activeDeviceId: "",
@@ -5196,27 +5302,7 @@ var CameraSourceExtension = class {
 	*/
 	async adopt(session, stream) {
 		session.adopted = true;
-		session.startPromise = (async () => {
-			let video = null;
-			try {
-				if (!session.active) throw new Error("Camera adoption was cancelled.");
-				video = document.createElement("video");
-				video.muted = true;
-				video.playsInline = true;
-				video.srcObject = stream;
-				await video.play();
-				if (!session.active) throw new Error("Camera adoption was cancelled.");
-				session.stream = stream;
-				session.video = video;
-				session.frameTimes = new FrameTimeWatcher(video, globalThis.performance?.timeOrigin ?? 0);
-				this.watchStreamEnd(session, stream);
-				this.updateActiveDevice(session);
-				this.cameraFailures.delete(session.cameraId);
-			} catch (error) {
-				if (video) video.srcObject = null;
-				throw error;
-			}
-		})();
+		session.startPromise = this.attachStream(session, stream, "Camera adoption was cancelled.");
 		try {
 			await session.startPromise;
 		} catch (error) {
@@ -5228,24 +5314,10 @@ var CameraSourceExtension = class {
 	async start(session, options) {
 		session.startPromise = (async () => {
 			const stream = await mediaDevices().getUserMedia(videoConstraints(options));
-			let video = null;
 			try {
-				if (!session.active) throw new Error("Camera acquisition was cancelled.");
-				video = document.createElement("video");
-				video.muted = true;
-				video.playsInline = true;
-				video.srcObject = stream;
-				await video.play();
-				if (!session.active) throw new Error("Camera acquisition was cancelled.");
-				session.stream = stream;
-				session.video = video;
-				session.frameTimes = new FrameTimeWatcher(video, globalThis.performance?.timeOrigin ?? 0);
-				this.watchStreamEnd(session, stream);
-				this.updateActiveDevice(session);
-				this.cameraFailures.delete(session.cameraId);
+				await this.attachStream(session, stream, "Camera acquisition was cancelled.");
 			} catch (error) {
 				stream.getTracks().forEach((track) => track.stop());
-				if (video) video.srcObject = null;
 				throw error;
 			}
 		})();
@@ -5254,6 +5326,35 @@ var CameraSourceExtension = class {
 		} catch (error) {
 			if (this.sessions.get(session.cameraId) === session) this.stopCameraSession(session.cameraId);
 			this.cameraFailures.set(session.cameraId, cameraFailure(error));
+			throw error;
+		}
+	}
+	async attachStream(session, stream, cancelled) {
+		if (!session.active) throw new Error(cancelled);
+		const video = document.createElement("video");
+		video.muted = true;
+		video.playsInline = true;
+		let rotatedVideo = null;
+		try {
+			video.srcObject = stream;
+			await video.play();
+			if (!session.active) throw new Error(cancelled);
+			const rotation = session.frameRotation;
+			if (rotation !== null) {
+				rotatedVideo = createRotatedCameraVideo(video, rotation);
+				session.rotatedVideo = rotatedVideo;
+				await rotatedVideo.element.play();
+				if (!session.active) throw new Error(cancelled);
+			}
+			session.stream = stream;
+			session.video = video;
+			session.frameTimes = new FrameTimeWatcher(rotatedVideo?.element ?? video, globalThis.performance?.timeOrigin ?? 0, rotatedVideo === null);
+			this.watchStreamEnd(session, stream);
+			this.updateActiveDevice(session);
+			this.cameraFailures.delete(session.cameraId);
+		} catch (error) {
+			rotatedVideo?.dispose();
+			video.srcObject = null;
 			throw error;
 		}
 	}
@@ -5281,9 +5382,10 @@ var CameraSourceExtension = class {
 		return typeof value === "number" && Number.isFinite(value) ? value : 0;
 	}
 	ensurePreview(session) {
-		if (session.preview || !session.video) return;
+		const video = session.rotatedVideo?.element ?? session.video;
+		if (session.preview || !video) return;
 		const runtime = Scratch.vm.runtime;
-		session.preview = createVideoPreview(runtime.renderer, session.video, this.previewFlip(session), () => runtime.requestRedraw?.());
+		session.preview = createVideoPreview(runtime.renderer, video, this.previewFlip(session), () => runtime.requestRedraw?.());
 	}
 	/**
 	* How the preview is shown for a camera several consumers may be watching.
@@ -5296,13 +5398,14 @@ var CameraSourceExtension = class {
 		return "none";
 	}
 	getFrameSource(session) {
-		if (!session.video || !session.stream) throw new Error("Shared camera is not running.");
+		const video = session.rotatedVideo?.element ?? session.video;
+		if (!video || !session.stream) throw new Error("Shared camera is not running.");
 		const frameTime = session.frameTimes?.latest();
 		return Object.freeze({
 			kind: "video",
-			element: session.video,
-			width: session.video.videoWidth,
-			height: session.video.videoHeight,
+			element: video,
+			width: video.videoWidth,
+			height: video.videoHeight,
 			previewFlip: this.previewFlip(session),
 			deviceId: session.activeDeviceId,
 			...frameTime === void 0 ? {} : { frameTime }
@@ -5320,6 +5423,8 @@ var CameraSourceExtension = class {
 		session.preview?.dispose();
 		session.frameTimes?.dispose();
 		session.frameTimes = null;
+		session.rotatedVideo?.dispose();
+		session.rotatedVideo = null;
 		const stream = session.stream;
 		if (stream && (!session.adopted || this.cameraButtonStreams.has(stream))) {
 			this.cameraButtonStreams.delete(stream);
