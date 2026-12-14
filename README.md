@@ -63,7 +63,7 @@ Use role names for camera streams. Consumers that use the same `cameraId` share 
 
 ```text
 start shared camera [pose] with device ID []
-show shared camera [pose] preview mirrored [true]
+show shared camera [pose] preview flipped [horizontal]
 shared camera [pose] frame width
 shared camera [pose] frame rate
 hide shared camera [pose] preview
@@ -834,6 +834,8 @@ pnpm install --frozen-lockfile
 pnpm run check
 ```
 
+The static GitHub Pages site lives in `docs/`: the English page is `docs/index.html` and the Japanese page is `docs/ja/index.html`.
+
 For continuous rebuilding during development:
 
 ```bash
@@ -891,7 +893,7 @@ Regenerate block documentation with:
 pnpm run docs
 ```
 
-`pnpm run check` also runs `docs:check`, which fails if `README.md` is out of date with `src/block-definitions.json`.
+`pnpm run check` also runs `docs:check`, which fails if the block descriptions in `README.md` or `README.ja.md` are out of date with `src/block-definitions.json`.
 
 ## License
 
