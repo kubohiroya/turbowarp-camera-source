@@ -48,13 +48,13 @@ the original description when no translation is available. Translation does not 
 Load this URL as an unsandboxed custom extension:
 
 ```text
-https://cdn.jsdelivr.net/npm/@kubohiroya/turbowarp-camera-source@0.26.1/dist/camera-source.js
+https://cdn.jsdelivr.net/npm/@kubohiroya/turbowarp-camera-source@0.26.2/dist/camera-source.js
 ```
 
 For npm hosts:
 
 ```bash
-pnpm add @kubohiroya/turbowarp-camera-source@0.26.1
+pnpm add @kubohiroya/turbowarp-camera-source@0.26.2
 ```
 
 ## Quick start
