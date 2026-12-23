@@ -6,11 +6,28 @@
   <meta name="description" content="TurboWarp拡張間で名前付きMediaDevicesカメラストリームを共有するCamera Sourceのガイド。">
   <title>TurboWarp Camera Source ガイド</title>
   <link rel="canonical" href="https://kubohiroya.github.io/turbowarp-camera-source/ja/">
+  <link rel="stylesheet" href="../assets/site.css">
   <link rel="alternate" hreflang="en" href="https://kubohiroya.github.io/turbowarp-camera-source/">
   <link rel="alternate" hreflang="ja" href="https://kubohiroya.github.io/turbowarp-camera-source/ja/">
-  <link rel="stylesheet" href="../assets/site.css">
+  <link rel="stylesheet" href="../assets/package-overview.css">
 </head>
 <body>
+<section class="package-overview" data-package-overview aria-labelledby="overview-purpose">
+  <div class="overview-panel">
+    <p class="overview-name">Camera Source</p>
+    <h2 class="overview-purpose" id="overview-purpose">カメラ映像を共有する</h2>
+    <div class="overview-example" role="img" aria-label="カメラに名前を付けて開始し、その映像を複数の拡張から使います。サンプルではプレビューと大きさを確認できます。">
+      <span class="overview-value">カメラ</span>
+      <span aria-hidden="true">→</span>
+      <span class="overview-value overview-result">映像</span>
+    </div>
+  </div>
+</section>
+<div class="package-overview-guide">
+  <p>カメラに名前を付けて開始し、その映像を複数の拡張から使います。サンプルではプレビューと大きさを確認できます。</p>
+  <p><a href="https://kubohiroya.github.io/turbowarp-plus-editor/editor.html?lang=ja&amp;project_url=https%3A%2F%2Fkubohiroya.github.io%2Fturbowarp-camera-source%2Fsamples%2Fcamera-preview-and-size.sb3">エディターで試す</a> · <a href="https://github.com/kubohiroya/turbowarp-camera-source/blob/main/README.ja.md">使い方と利用条件</a></p>
+</div>
+
   <header class="topbar"><div class="topbar-inner">
     <a class="brand" href="./">TurboWarp Camera Source</a>
     <nav class="nav" aria-label="Sections"><a href="#blocks">ブロック</a><a href="#api">API</a><a href="#privacy">プライバシー</a></nav>
@@ -60,7 +77,6 @@ await poseLease.release();</code></pre>
   <footer>Source: <a href="https://github.com/kubohiroya/turbowarp-camera-source">GitHub</a></footer>
 <!-- The shared TurboWarp Plus header. It inserts itself at the top of the
      page in a shadow root, so it cannot disturb the styles below. -->
-<script type="module"
-        src="https://kubohiroya.github.io/turbowarp-plus-site-header/dist/auto.js"></script>
+<script type="module" src="https://cdn.jsdelivr.net/npm/@kubohiroya/turbowarp-plus-site-header@0.2.1/dist/auto.js"></script>
 </body>
 </html>
