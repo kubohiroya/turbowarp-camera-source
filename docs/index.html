@@ -6,8 +6,6 @@
   <meta name="description" content="Camera Source user guide for sharing named MediaDevices camera streams across TurboWarp extensions.">
   <title>TurboWarp Camera Source user guide</title>
   <link rel="canonical" href="https://kubohiroya.github.io/turbowarp-camera-source/">
-  <link rel="alternate" hreflang="en" href="https://kubohiroya.github.io/turbowarp-camera-source/">
-  <link rel="alternate" hreflang="ja" href="https://kubohiroya.github.io/turbowarp-camera-source/ja/">
   <link rel="stylesheet" href="./assets/site.css">
 <style id="block-reference-style">
 #extension-block-reference{max-width:72rem;margin:2rem auto;padding:1rem;line-height:1.6;overflow-wrap:anywhere}
@@ -18,8 +16,27 @@
 #extension-block-reference code{white-space:pre-wrap}
 #extension-block-reference a:focus-visible{outline:3px solid currentColor;outline-offset:3px}
 </style>
+  <link rel="alternate" hreflang="en" href="https://kubohiroya.github.io/turbowarp-camera-source/">
+  <link rel="alternate" hreflang="ja" href="https://kubohiroya.github.io/turbowarp-camera-source/ja/">
+  <link rel="stylesheet" href="./assets/package-overview.css">
 </head>
 <body>
+<section class="package-overview" data-package-overview aria-labelledby="overview-purpose">
+  <div class="overview-panel">
+    <p class="overview-name">Camera Source</p>
+    <h2 class="overview-purpose" id="overview-purpose">Share a camera feed.</h2>
+    <div class="overview-example" role="img" aria-label="Start a named camera stream and share its frames across extensions. The sample shows a preview and its dimensions.">
+      <span class="overview-value">Camera</span>
+      <span aria-hidden="true">→</span>
+      <span class="overview-value overview-result">Frame</span>
+    </div>
+  </div>
+</section>
+<div class="package-overview-guide">
+  <p>Start a named camera stream and share its frames across extensions. The sample shows a preview and its dimensions.</p>
+  <p><a href="https://kubohiroya.github.io/turbowarp-plus-editor/editor.html?lang=en&amp;project_url=https%3A%2F%2Fkubohiroya.github.io%2Fturbowarp-camera-source%2Fsamples%2Fcamera-preview-and-size.sb3">Try in the editor</a> · <a href="https://github.com/kubohiroya/turbowarp-camera-source/blob/main/README.md">Usage and requirements</a></p>
+</div>
+
   <header class="topbar"><div class="topbar-inner">
     <a class="brand" href="./">TurboWarp Camera Source</a>
     <nav class="nav" aria-label="Sections"><a href="#blocks">Blocks</a><a href="#api">API</a><a href="#privacy">Privacy</a></nav>
@@ -120,8 +137,7 @@ await poseLease.release();</code></pre>
 <!-- END COMPLETE BLOCK REFERENCE -->
 <!-- The shared TurboWarp Plus header. It inserts itself at the top of the
      page in a shadow root, so it cannot disturb the styles below. -->
-<script type="module"
-        src="https://kubohiroya.github.io/turbowarp-plus-site-header/dist/auto.js"></script>
+<script type="module" src="https://cdn.jsdelivr.net/npm/@kubohiroya/turbowarp-plus-site-header@0.2.1/dist/auto.js"></script>
 
 <section lang="ja" id="icon-update"><h2>アイコンの更新</h2>
 <p><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+CiAgPHBhdGggZD0ibTEzIDE2IDMtN2gxNWw0IDdaIiBmaWxsPSIjNEM5N0ZGIi8+CiAgPHJlY3QgeD0iNCIgeT0iMTUiIHdpZHRoPSI0MCIgaGVpZ2h0PSIyOCIgcng9IjUiIGZpbGw9IiM0Qzk3RkYiLz4KICA8cmVjdCB4PSI4IiB5PSIyMCIgd2lkdGg9IjciIGhlaWdodD0iMyIgcng9IjEiIGZpbGw9IiNmZmYiLz4KICA8Y2lyY2xlIGN4PSIyNyIgY3k9IjI5IiByPSI5IiBmaWxsPSIjZmZmIi8+PGNpcmNsZSBjeD0iMjciIGN5PSIyOSIgcj0iNS41IiBmaWxsPSIjNTlDMDU5Ii8+CiAgPGNpcmNsZSBjeD0iMzguNSIgY3k9IjIwLjUiIHI9IjEuNSIgZmlsbD0iI2ZmZiIvPgo8L3N2Zz4K" width="64" height="64" alt="Camera Source の新しいアイコン"> カメラのレンズと共有先への接続線で、映像共有を表します。 拡張一覧とブロックのアイコンに同じ図案を使用します。</p>
