@@ -107,11 +107,9 @@ export async function buildSamples({check = false} = {}) {
       } else assert.equal(new URL(dep.url).origin, 'https://extensions.turbowarp.org');
     }
     project.extensions = [...dependencies.map(dep => dep.id), extension.id];
-    // TurboWarp offers the unsandboxed consent checkbox for embedded data URLs.
-    // Arbitrary HTTPS extension URLs from projects are always loaded sandboxed.
-    const extensionURL = extension.unsandboxed
-      ? `data:application/javascript;base64,${Buffer.from(bundle).toString('base64')}`
-      : new URL(extension.bundle, base).href;
+    // Embed the distributed file as is: TurboWarp Plus Editor compares its bytes with the npm release
+    // and opens an official build without a question. Any added line would make it a different file.
+    const extensionURL = `data:application/javascript;base64,${Buffer.from(bundle).toString('base64')}`;
     project.extensionURLs = Object.fromEntries([...await Promise.all(dependencies.map(async dep => [dep.id, dep.bundle ? `data:application/javascript;base64,${(await readFile(new URL(dep.bundle, root))).toString('base64')}` : dep.url])), [extension.id, extensionURL]]);
     entries.set('project.json', Buffer.from(`${JSON.stringify(project)}\n`));
     const output = new URL(`samples/${sample.name}.sb3`, root);
