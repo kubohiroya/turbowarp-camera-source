@@ -44,13 +44,13 @@ TurboWarp Camera Sourceは、MediaDevicesのカメラストリームを名前付
 次のURLをunsandboxed custom extensionとして読み込みます。
 
 ```text
-https://cdn.jsdelivr.net/npm/@kubohiroya/turbowarp-camera-source@0.26.3/dist/camera-source.js
+https://cdn.jsdelivr.net/npm/@kubohiroya/turbowarp-camera-source@0.27.0/dist/camera-source.js
 ```
 
 npm hostでは次を使います。
 
 ```bash
-pnpm add @kubohiroya/turbowarp-camera-source@0.26.3
+pnpm add @kubohiroya/turbowarp-camera-source@0.27.0
 ```
 
 ## 最初の使い方
@@ -78,6 +78,7 @@ stop shared camera [pose]
 - `hide the camera button for shared camera [CAMERA_ID]`: まだ答えを待っているカメラボタンを取り除きます。待っていたスクリプトは続行し、カメラのエラーコードは`usermedia-cancelled`になります。停止ボタンや別の作品の読み込みでも取り除かれます。
 - `browser's camera button available?`: このブラウザがカメラボタンの要素（`<usermedia>`、Chrome 151以降）を持つかどうかです。ボタンを出す前に確認し、偽のときは`start shared camera`に落としてください。
 - `stop shared camera [CAMERA_ID]`: 名前付き共有カメラを停止し、MediaStreamTrackを解放します。
+- `keep sounds silent while this device is set to silent`: ページのすべての音を、iPhone・iPadの消音に従わせます。Safariでは、カメラを使っている間、消音にしていても音が鳴ることがあります。作品を停止するか、別の作品を開くと元に戻ります。マイクも使う作品では使わないでください。ほかのブラウザーにはこの設定がなく、何も起きません。
 - `shared camera [CAMERA_ID] is running?`: 指定した共有カメラが起動中かを返します。
 - `shared camera [CAMERA_ID] error code`: 直近の開始失敗コードを返します。開始成功後は空文字列です。
 - `shared camera [CAMERA_ID] error`: 直近の開始失敗メッセージを返します。開始成功後は空文字列です。

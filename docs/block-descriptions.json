@@ -13,6 +13,10 @@
       "en": "Stops a named shared camera stream and releases its tracks.",
       "ja": "名前付き共有カメラを停止し、MediaStreamTrackを解放します。"
     },
+    "followSilentSwitch": {
+      "en": "Makes every sound of the page follow the silent mode of an iPhone or iPad, which Safari may otherwise ignore while a camera is in use. Stopping the project, or opening another one, undoes it. Do not use it in a project that also uses the microphone. Other browsers have no such choice, and nothing happens there.",
+      "ja": "ページのすべての音を、iPhone・iPadの消音に従わせます。Safariでは、カメラを使っている間、消音にしていても音が鳴ることがあります。作品を停止するか、別の作品を開くと元に戻ります。マイクも使う作品では使わないでください。ほかのブラウザーにはこの設定がなく、何も起きません。"
+    },
     "isCameraRunning": {
       "en": "Reports whether a named shared camera stream is active.",
       "ja": "指定した共有カメラが起動中かを返します。"
