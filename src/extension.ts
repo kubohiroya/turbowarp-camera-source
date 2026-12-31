@@ -55,6 +55,7 @@ export type {
   CameraSnapshot,
   CameraSnapshotType
 } from './runtime';
+import {createSilentSwitch} from './silent-switch';
 import {createVideoPreview, type CameraRenderer, type VideoPreview} from './video-preview';
 import {FrameTimeWatcher} from './frame-time';
 import {createRotatedCameraVideo, type RotatedCameraVideo} from './rotated-video';
@@ -323,6 +324,8 @@ export class CameraSourceExtension implements TurboWarpExtension {
    */
   private editorsReleased = false;
 
+  private readonly silentSwitch = createSilentSwitch();
+
   public constructor(options: CameraSourceExtensionOptions = {}) {
     this.removeSourceEditors = registerSourceEditors(Scratch);
     try {
@@ -559,6 +562,10 @@ export class CameraSourceExtension implements TurboWarpExtension {
     this.stopCameraSession(normalizeId(args.CAMERA_ID));
   }
 
+  public followSilentSwitch(): void {
+    this.silentSwitch.follow();
+  }
+
   public async refreshCameraDevices(): Promise<void> {
     this.devices = (await mediaDevices().enumerateDevices()).filter(
       (device) => device.kind === 'videoinput'
@@ -640,12 +647,14 @@ export class CameraSourceExtension implements TurboWarpExtension {
     const runtime = Scratch.vm.runtime;
     if (runtime[runtimeCapabilityKey] === this.capability) delete runtime[runtimeCapabilityKey];
     this.profileChannel?.close();
+    this.silentSwitch.release();
     Scratch.vm.runtime.off?.('PROJECT_STOP_ALL', this.handleProjectBoundary);
     Scratch.vm.runtime.off?.('PROJECT_LOADED', this.handleProjectBoundary);
   }
 
   private readonly handleProjectBoundary = (): void => {
     this.stopAllCameras();
+    this.silentSwitch.release();
     // Profiles survive: one describes a camera and a lens, neither of which belongs to the project
     // that happened to register it, and making an operator import the file again on every load
     // would be the kind of friction that gets worked around rather than followed.

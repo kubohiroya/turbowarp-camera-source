@@ -213,6 +213,11 @@
       ]
     },
     {
+      "opcode": "followSilentSwitch",
+      "blockType": "COMMAND",
+      "arguments": []
+    },
+    {
       "opcode": "forgetCameraProfile",
       "blockType": "COMMAND",
       "arguments": [

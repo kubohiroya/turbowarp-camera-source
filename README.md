@@ -48,13 +48,13 @@ the original description when no translation is available. Translation does not 
 Load this URL as an unsandboxed custom extension:
 
 ```text
-https://cdn.jsdelivr.net/npm/@kubohiroya/turbowarp-camera-source@0.26.3/dist/camera-source.js
+https://cdn.jsdelivr.net/npm/@kubohiroya/turbowarp-camera-source@0.27.0/dist/camera-source.js
 ```
 
 For npm hosts:
 
 ```bash
-pnpm add @kubohiroya/turbowarp-camera-source@0.26.3
+pnpm add @kubohiroya/turbowarp-camera-source@0.27.0
 ```
 
 ## Quick start
@@ -135,6 +135,15 @@ Stops a named shared camera stream and releases its tracks.
 | Type | Command |
 | Opcode | `stopSharedCamera` |
 | `CAMERA_ID` | String, default: `default` |
+
+### `keep sounds silent while this device is set to silent`
+
+Makes every sound of the page follow the silent mode of an iPhone or iPad, which Safari may otherwise ignore while a camera is in use. Stopping the project, or opening another one, undoes it. Do not use it in a project that also uses the microphone. Other browsers have no such choice, and nothing happens there.
+
+| Property | Value |
+|---|---|
+| Type | Command |
+| Opcode | `followSilentSwitch` |
 
 ### `shared camera [CAMERA_ID] is running?`
 

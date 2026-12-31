@@ -67,6 +67,12 @@
       }
     },
     {
+      "opcode": "followSilentSwitch",
+      "blockType": "COMMAND",
+      "text": "keep sounds silent while this device is set to silent",
+      "arguments": {}
+    },
+    {
       "opcode": "isCameraRunning",
       "blockType": "BOOLEAN",
       "text": "shared camera [CAMERA_ID] is running?",
