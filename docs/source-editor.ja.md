@@ -2,7 +2,7 @@
 
 # Source/Form編集の接続（段階2）
 
-`src/source-editors.ts` は `Scratch.gui?.blockEditors.registerSourceEditor` が存在する場合だけ登録する。旧GUIでは登録を省略し、既存ブロックの実行APIを維持する。GUI側の起動時フラグ `blockEditorSourceForms` は既定OFFで、既存 `blockEditorDialogs` と同時に有効な場合だけ新APIを公開する。
+`src/source-editors.ts` が宣言し、`src/extension.ts` が `@kubohiroya/turbowarp-extension-data-editor` の `registerBlockEditors` で、`Scratch.gui?.blockEditors.registerSourceEditor` が存在する場合だけ登録する。旧GUIでは登録を省略し、既存ブロックの実行APIを維持する。GUI側の起動時フラグ `blockEditorSourceForms` は既定OFFで、既存 `blockEditorDialogs` と同時に有効な場合だけ新APIを公開する。
 
 正本: cameraProfileSchemaBundles の twcs/legacy/ros。ROS YAMLのcamera_matrix等をraw編集し、正規化profileをdraftへ代入しない。BOM/余白の受入は既存trimパーサーと同じ。
 

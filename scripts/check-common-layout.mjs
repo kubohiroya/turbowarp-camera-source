@@ -31,7 +31,7 @@ for(const route of ['source','rjsf'])for(const variantId of route==='source'?['t
  const service=createBlockEditorService({commonLayout:true});
  const options=metadata.createSourceEditorOptions()[0];
  const opcode=route==='source'?options.opcodes[0]:'camera_standard';
- if(route==='source')metadata.registerSourceEditors({gui:{blockEditors:service.api}});
+ if(route==='source')for(const definition of metadata.createSourceEditorOptions())service.api.registerSourceEditor(definition);
  else service.api.registerSchemaBundle({apiVersion:1,extensionId:'camera',editorId:'standard',opcodes:[opcode],argument:'PROFILE_JSON',schemaBundle:metadata.cameraProfileSchemaBundles.twcs,uiSchema:metadata.cameraProfileUiSchemas.twcs,validationContext:options.validationContext,ownerValidate:metadata.validateCameraProfileInput});
  const raw=route==='source'?raws[variantId]:twcs;
  const block={targetId:'sprite',blockId:'camera',opcode,revision:'1',arguments:{PROFILE_JSON:{kind:'literal',value:raw}}};

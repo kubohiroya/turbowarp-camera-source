@@ -48,8 +48,6 @@ it('imports distributed metadata in isolation without DOM, GUI, or third-party d
       const legacy = await import('${packageMetadata.name}/editor-schema');
       if (metadata.cameraProfileSchemaBundles !== legacy.cameraProfileSchemaBundles) throw Error('Duplicate schema owner');
       if (metadata.createSourceEditorOptions().length !== 1 || metadata.fixedInputEditors.length !== 1) throw Error('Missing declarations');
-      metadata.registerSourceEditors({})();
-      metadata.registerFixedInputEditors({}, metadata.fixedInputEditors)();
       console.log('isolated metadata import passed');
     `;
     expect(execFileSync(process.execPath, ['--input-type=module', '--eval', script], {cwd: isolated, encoding: 'utf8'})).toContain('isolated metadata import passed');
