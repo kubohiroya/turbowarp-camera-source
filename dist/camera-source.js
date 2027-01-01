@@ -4473,13 +4473,13 @@ var CameraSourceExtension = class {
 		this.restoreEditors = () => {
 			if (!this.editorsReleased) return;
 			this.editorsReleased = false;
-			this.removeSourceEditors = registerSourceEditors(Scratch);
 			try {
+				this.removeSourceEditors = registerSourceEditors(Scratch);
 				this.removeFixedEditors = registerFixedInputEditors(Scratch, fixedInputEditors);
 			} catch (error) {
 				this.removeEditors();
 				this.editorsReleased = true;
-				throw error;
+				console.error("The editors were not registered again:", error);
 			}
 		};
 		this.handleProjectBoundary = () => {
