@@ -4,7 +4,7 @@
 // By: Hiroya Kubo
 // License: MPL-2.0
 // Unsandboxed: required
-// Version: 0.28.0
+// Version: 0.28.1
 // Package: @kubohiroya/turbowarp-camera-source
 // Repository: https://github.com/kubohiroya/turbowarp-camera-source
 // Description[ja]: 1つのカメラ映像を複数のTurboWarp機能拡張で共有します。
@@ -1062,44 +1062,18 @@ function fixedInputBundle(opcode, argument) {
 		}
 	};
 }
-var invalid = () => [{ message: "Invalid fixed input." }];
-function enumBinding(opcode, argument, choices, normalization) {
-	const project = (value) => {
-		if (typeof value !== "string") return value;
-		const normalized = normalization === "none" ? value : normalization === "trim" ? value.trim() : value.trim().toLowerCase();
-		return choices.includes(normalized) ? normalized : value;
-	};
-	return {
-		argument,
-		schemaBundle: fixedInputBundle(opcode, argument),
-		control: {
-			label: argument,
-			kind: "enum",
-			choices: choices.map((value) => ({ value }))
-		},
-		read: project,
-		encode(value) {
-			if (typeof value !== "string" || !choices.includes(value)) throw new TypeError("Choose a known value.");
-			return value;
-		},
-		validateCandidate(candidate, _context, finalSnapshot) {
-			try {
-				return typeof candidate === "string" && choices.includes(candidate) && ownerCheck(opcode, argument, candidate, finalSnapshot) ? [] : invalid();
-			} catch {
-				return invalid();
-			}
-		}
-	};
-}
-function ownerCheck(_opcode, _argument, _candidate, _snapshot) {
-	return true;
-}
 var extensionId = "kubohiroyacamerasource";
-var validationContext = () => ({
-	consumerId: "turbowarp-camera-source",
-	nowMs: 0,
-	settings: null
-});
+var flips = [
+	"none",
+	"horizontal",
+	"vertical",
+	"both"
+];
+var known = (value) => flips.some((flip) => flip === value);
+/**
+* `./editor-metadata` publishes this declaration without importing any package, so it does not use
+* the shared binding of the data editor. Device and session prerequisites remain runtime behavior.
+*/
 var fixedInputEditors = [{
 	apiVersion: 1,
 	extensionId,
@@ -1107,14 +1081,27 @@ var fixedInputEditors = [{
 	opcodes: [`${extensionId}_showCameraPreview`],
 	contractId: "turbowarp-camera-source/showCameraPreview",
 	contractRevision: "1",
-	validationContext,
+	validationContext: () => ({
+		consumerId: "turbowarp-camera-source",
+		nowMs: 0,
+		settings: null
+	}),
 	readOnlyArguments: [],
-	bindings: [enumBinding("showCameraPreview", "PREVIEW_FLIP", [
-		"none",
-		"horizontal",
-		"vertical",
-		"both"
-	], "none")]
+	bindings: [{
+		argument: "PREVIEW_FLIP",
+		schemaBundle: fixedInputBundle("showCameraPreview", "PREVIEW_FLIP"),
+		control: {
+			label: "PREVIEW_FLIP",
+			kind: "enum",
+			choices: flips.map((value) => ({ value }))
+		},
+		read: (value) => value,
+		encode(value) {
+			if (typeof value !== "string" || !known(value)) throw new TypeError("Choose a known value.");
+			return value;
+		},
+		validateCandidate: (candidate) => known(candidate) ? [] : [{ message: "Invalid fixed input." }]
+	}]
 }];
 var camera_intrinsics_v1_default = {
 	$schema: "https://json-schema.org/draft/2020-12/schema",
@@ -2800,21 +2787,6 @@ function validateCameraProfileSource(source, context) {
 		}
 	};
 }
-function checkedSource(value) {
-	return value.result.kind === "valid" ? {
-		source: value.source,
-		result: {
-			kind: "valid",
-			diagnostics: []
-		}
-	} : {
-		source: value.source,
-		result: {
-			kind: value.result.kind,
-			diagnostics: value.result.diagnostics
-		}
-	};
-}
 /** Presentation is opt-in at the common GUI; schema and stored profile shape stay authoritative. */
 var cameraProfileUiSchemas = {
 	twcs: {
@@ -2973,7 +2945,7 @@ function createSourceEditorOptions(nowMs = Date.now) {
 					data: decoded.data
 				};
 			},
-			validateSource: (source, context) => checkedSource(validateCameraProfileSource(source, context))
+			validateSource: (source, context) => validateCameraProfileSource(source, context)
 		}],
 		validationContext: context
 	}];
