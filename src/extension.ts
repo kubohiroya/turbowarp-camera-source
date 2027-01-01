@@ -621,13 +621,14 @@ export class CameraSourceExtension implements TurboWarpExtension {
   private readonly restoreEditors = (): void => {
     if (!this.editorsReleased) return;
     this.editorsReleased = false;
-    this.removeSourceEditors = registerSourceEditors(Scratch);
     try {
+      this.removeSourceEditors = registerSourceEditors(Scratch);
       this.removeFixedEditors = registerFixedInputEditors(Scratch, fixedInputEditors);
     } catch (error) {
+      // The VM emits PROJECT_LOADED while it loads the project, so throwing here would fail that load.
       this.removeEditors();
       this.editorsReleased = true;
-      throw error;
+      console.error('The editors were not registered again:', error);
     }
   };
 
