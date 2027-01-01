@@ -1,11 +1,5 @@
-import type {SourceBinding, SourceEditorOptions, SourceValidation, SchemaJsonObject} from '@kubohiroya/turbowarp-extension-data-editor/schema';
+import type {SourceBinding, SourceEditorOptions, SchemaJsonObject} from '@kubohiroya/turbowarp-extension-data-editor/schema';
 import {extensionConfig} from './config.js';
-
-function checkedSource(value: {source: string; result: {kind: 'valid' | 'invalid' | 'execution-error' | 'schema-error'; diagnostics: readonly {code: string; dataPath?: string}[]}}): SourceValidation {
-  return value.result.kind === 'valid'
-    ? {source: value.source, result: {kind: 'valid', diagnostics: []}}
-    : {source: value.source, result: {kind: value.result.kind, diagnostics: value.result.diagnostics}};
-}
 import {cameraProfileSchemaBundles, decodeCameraProfileSource, validateCameraProfileSource} from './editor-schema.js';
 /** Presentation is opt-in at the common GUI; schema and stored profile shape stay authoritative. */
 export const cameraProfileUiSchemas: Readonly<Record<keyof typeof cameraProfileSchemaBundles, SchemaJsonObject>> = {
@@ -39,6 +33,6 @@ export const cameraProfileUiSchemas: Readonly<Record<keyof typeof cameraProfileS
 export function createSourceEditorOptions(nowMs: () => number = Date.now): readonly SourceEditorOptions[] {
   const context = () => ({consumerId: extensionConfig.id, nowMs: nowMs(), settings: null});
   return [
-    {apiVersion: 1, extensionId: extensionConfig.id, editorId: 'camera-profile-source', opcodes: ["registerCameraProfile", "registerCameraProfileAs"].map(opcode => `${extensionConfig.id}_${opcode}`), bindings: [{argument: 'PROFILE_JSON', variants: Object.entries(cameraProfileSchemaBundles).map(([variantId, schemaBundle]) => ({variantId, format: variantId === 'ros' ? 'yaml' as const : 'json' as const, schemaBundle, uiSchema: cameraProfileUiSchemas[variantId as keyof typeof cameraProfileSchemaBundles]})), decode: source => {const decoded = decodeCameraProfileSource(source); return {...decoded, data: decoded.data as ReturnType<SourceBinding['decode']>['data']};}, validateSource: (source, context) => checkedSource(validateCameraProfileSource(source, context))}], validationContext: context}
+    {apiVersion: 1, extensionId: extensionConfig.id, editorId: 'camera-profile-source', opcodes: ["registerCameraProfile", "registerCameraProfileAs"].map(opcode => `${extensionConfig.id}_${opcode}`), bindings: [{argument: 'PROFILE_JSON', variants: Object.entries(cameraProfileSchemaBundles).map(([variantId, schemaBundle]) => ({variantId, format: variantId === 'ros' ? 'yaml' as const : 'json' as const, schemaBundle, uiSchema: cameraProfileUiSchemas[variantId as keyof typeof cameraProfileSchemaBundles]})), decode: source => {const decoded = decodeCameraProfileSource(source); return {...decoded, data: decoded.data as ReturnType<SourceBinding['decode']>['data']};}, validateSource: (source, context) => validateCameraProfileSource(source, context)}], validationContext: context}
   ];
 }
