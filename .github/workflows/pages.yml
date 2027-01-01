@@ -7,8 +7,8 @@ on:
       - docs/**
       - .github/workflows/pages.yml
       - samples/**
-      - scripts/build-samples.mjs
-      - scripts/prepare-pages.mjs
+      - package.json
+      - pnpm-lock.yaml
       - dist/**
   workflow_dispatch:
 
@@ -25,10 +25,13 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-      - run: node scripts/prepare-pages.mjs
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run pages:build
       - name: Configure Pages
         uses: actions/configure-pages@v5
         with:
