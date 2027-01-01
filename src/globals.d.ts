@@ -1,19 +1,9 @@
-interface TurboWarpExtension {
-  getInfo(): Record<string, unknown>;
-}
+type TurboWarpExtension = import('@kubohiroya/turbowarp-runtime-adapter/extension').TurboWarpExtension;
 
-interface ScratchTranslate {
-  readonly language?: string;
-  (text: string): string;
-  (message: {default: string; description?: string}, placeholders?: Record<string, string | number>): string;
-}
+type ExtensionHost = import('@kubohiroya/turbowarp-runtime-adapter/extension').ExtensionHost;
 
-interface ScratchApi {
+interface ScratchApi extends ExtensionHost {
   gui?: {cameraControls?: import('./camera-controls-host.js').CameraControlsHost};
-  extensions: {
-    unsandboxed: boolean;
-    register(extension: TurboWarpExtension): void;
-  };
   vm: {
     runtime: Record<string, unknown> & {
       renderer?: unknown;
@@ -22,14 +12,6 @@ interface ScratchApi {
       off?: (event: string, listener: () => void) => void;
     };
   };
-  BlockType: Record<'COMMAND' | 'REPORTER' | 'BOOLEAN' | 'HAT', string>;
-  ArgumentType: Record<'STRING' | 'NUMBER' | 'BOOLEAN', string>;
-  Cast: {
-    toString(value: unknown): string;
-    toNumber(value: unknown): number;
-    toBoolean(value: unknown): boolean;
-  };
-  translate: ScratchTranslate;
 }
 
 declare const Scratch: ScratchApi;

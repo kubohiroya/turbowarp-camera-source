@@ -1,6 +1,6 @@
 {
   "name": "@kubohiroya/turbowarp-camera-source",
-  "version": "0.27.1",
+  "version": "0.28.0",
   "author": {
     "name": "Hiroya Kubo",
     "email": "hiroya@cuc.ac.jp",
@@ -91,7 +91,8 @@
     "vite": "^8.2.2",
     "vitest": "^4.1.10",
     "react-dom": "18.3.1",
-    "@kubohiroya/turbowarp-extension-data-editor": "^0.11.5"
+    "@kubohiroya/turbowarp-extension-data-editor": "^0.13.9",
+    "@kubohiroya/turbowarp-runtime-adapter": "^0.7.2"
   },
   "keywords": [
     "turbowarp",

@@ -1,11 +1,11 @@
 import {expect, it, vi} from 'vitest';
 import {CameraSourceExtension} from '../src/extension.js';
 import {readFileSync} from 'node:fs';
-import {createFixedInputEditor} from '@kubohiroya/turbowarp-extension-data-editor';
+import {createFixedInputEditor, registerBlockEditors} from '@kubohiroya/turbowarp-extension-data-editor';
 import type {FixedBlockSnapshot, FixedInputEditorOptions, FixedInputDraft, JsonValue, LiteralValue, ArgumentSlot} from '@kubohiroya/turbowarp-extension-data-editor';
 import {compileSchemaBundle} from '@kubohiroya/turbowarp-extension-data-editor/schema';
 import {createBlockEditorService} from '@kubohiroya/turbowarp-extension-data-editor/rjsf';
-import {fixedInputEditors, registerFixedInputEditors} from '../src/fixed-input-editors.js';
+import {fixedInputEditors} from '../src/fixed-input-editors.js';
 import document from '../schemas/block-editor-fixed-inputs.schema.json' with {type:'json'};
 import definitions from '../src/block-definitions.json' with {type:'json'};
 const targets = {"editable": ["showCameraPreview.PREVIEW_FLIP"], "readonly": []};
@@ -47,15 +47,8 @@ it('accepts explicit known enum repair but rejects arbitrary new strings',()=>{
  for(const option of fixedInputEditors)for(const b of option.bindings.filter(x=>x.control?.kind==='enum')){const known=b.control!.choices![0]!.value;const f=fixture(option,{[b.argument]:'unknown old'});expect(changed(f,{[b.argument]:known}).kind).toBe('ready');expect(changed(f,{[b.argument]:'unknown new'}).kind).toBe('invalid');}
 });
 
-it('optional API absence or wrong version never registers',()=>{
- for(const host of [{},{gui:{blockEditors:{apiVersion:0,registerFixedInputEditor:()=>{throw Error('must not call');}}}},{gui:{blockEditors:{apiVersion:1}}}])expect(()=>registerFixedInputEditors(host,fixedInputEditors)()).not.toThrow();
-});
 it('actual common service protects duplicates and leaves the first registration intact',()=>{
- const service=createBlockEditorService({fixedInputs:true});const host={gui:{blockEditors:service.api}};const remove=registerFixedInputEditors(host,fixedInputEditors);expect(()=>registerFixedInputEditors(host,fixedInputEditors)).toThrow();for(const o of fixedInputEditors)for(const op of o.opcodes)expect(service.registry.resolve(op)?.editorId).toBe(o.editorId);remove();remove();for(const o of fixedInputEditors)expect(service.registry.resolve(o.opcodes[0]!)).toBeUndefined();
-});
-it('runtime exit and repeated dispose unregister once, and failed partial registration rolls back',()=>{
- const listeners=new Set<()=>void>();let removed=0;const host={gui:{blockEditors:{apiVersion:1,registerFixedInputEditor:()=>()=>{removed++;}}},vm:{runtime:{on:(_e:string,f:()=>void)=>listeners.add(f),off:(_e:string,f:()=>void)=>listeners.delete(f)}}};const remove=registerFixedInputEditors(host,fixedInputEditors);for(const f of [...listeners])f();remove();expect(removed).toBe(fixedInputEditors.length);expect(listeners.size).toBe(0);
- let calls=0;let cleaned=0;const broken={gui:{blockEditors:{apiVersion:1,registerFixedInputEditor:()=>{if(++calls===2)throw Error('second failed');return()=>{cleaned++;};}}}};expect(()=>registerFixedInputEditors(broken,[fixedInputEditors[0]!,fixedInputEditors[0]!])).toThrow();expect(cleaned).toBe(1);
+ const service=createBlockEditorService({fixedInputs:true});const host={gui:{blockEditors:service.api}};const register=()=>registerBlockEditors(host,undefined,{fixedInputs:()=>fixedInputEditors})!;const {dispose:remove}=register();expect(register).toThrow();for(const o of fixedInputEditors)for(const op of o.opcodes)expect(service.registry.resolve(op)?.editorId).toBe(o.editorId);remove();remove();for(const o of fixedInputEditors)expect(service.registry.resolve(o.opcodes[0]!)).toBeUndefined();
 });
 it('the stable docsURI block anchors contain fixed-form help and the generated Schema equals the canonical source',()=>{
  const html=readFileSync(new URL('../docs/index.html',import.meta.url),'utf8');for(const option of fixedInputEditors){const opcode=option.opcodes[0]!.slice(option.extensionId.length+1);expect(html).toContain('id="block-'+opcode+'"');expect(html).toContain('id="fixed-input-'+opcode+'"');}expect(JSON.parse(readFileSync(new URL('../docs/schemas/block-editor-fixed-inputs.schema.json',import.meta.url),'utf8'))).toEqual(document);
@@ -71,8 +64,8 @@ it('the actual owner registers fixed and source editors once, keeps getInfo unch
  try {const instance=new CameraSourceExtension();const before=instance.getInfo();expect(instance.getInfo()).toEqual(before);for(const o of fixedInputEditors)expect(service.registry.resolve(o.opcodes[0]!)).toBeDefined();instance.dispose();instance.dispose();for(const o of fixedInputEditors)expect(service.registry.resolve(o.opcodes[0]!)).toBeUndefined();expect(service.registry.resolve('kubohiroyacamerasource_registerCameraProfile')).toBeUndefined();}
  finally {vi.unstubAllGlobals();}
 });
-it('constructor fixed registration failure removes the earlier source registration',()=>{
- let removed=0;const api={apiVersion:1,registerSourceEditor:()=>()=>{removed++;},registerFixedInputEditor:()=>{throw Error('registration failure');}};vi.stubGlobal('Scratch',scratchHost(api));
+it('constructor source registration failure removes the earlier fixed registration',()=>{
+ let removed=0;const api={apiVersion:1,registerFixedInputEditor:()=>()=>{removed++;},registerSourceEditor:()=>{throw Error('registration failure');}};vi.stubGlobal('Scratch',scratchHost(api));
  try {expect(()=>new CameraSourceExtension()).toThrow('registration failure');expect(removed).toBe(1);}finally {vi.unstubAllGlobals();}
 });
 it('later constructor failure rolls back both optional editor registrations',()=>{

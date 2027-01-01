@@ -1,7 +1,9 @@
+import {registerBlockEditors, type BlockEditorRegistration} from '@kubohiroya/turbowarp-extension-data-editor';
+import {listen} from '@kubohiroya/turbowarp-runtime-adapter/extension';
 import {createStandaloneCameraControlsHost} from './standalone-camera-controls-host.js';
 import {createCameraControls, type CameraControlsOptions} from './camera-controls.js';
-import {fixedInputEditors, registerFixedInputEditors} from './fixed-input-editors.js';
-import {registerSourceEditors} from './source-editors.js';
+import {fixedInputEditors} from './fixed-input-editors.js';
+import {createSourceEditorOptions} from './source-editors.js';
 import {extensionConfig} from './config';
 import definitions from './block-definitions.json';
 import type {UsableIntrinsics} from './calibration/adaptation';
@@ -316,20 +318,17 @@ export class CameraSourceExtension implements TurboWarpExtension {
   private readonly profileChannel: BroadcastChannel | undefined;
   private storedProfilesGeneration = 0;
 
-  private removeSourceEditors: () => void;
-  private removeFixedEditors: () => void = () => {};
-  /**
-   * Loading a project disposes the runtime, which releases the editor registrations, but the
-   * extension stays loaded for the next project. Register them again once that project has loaded.
-   */
-  private editorsReleased = false;
+  private readonly editors: BlockEditorRegistration | undefined;
+  private stopListening: () => void = () => {};
 
   private readonly silentSwitch = createSilentSwitch();
 
   public constructor(options: CameraSourceExtensionOptions = {}) {
-    this.removeSourceEditors = registerSourceEditors(Scratch);
+    this.editors = registerBlockEditors(Scratch, Scratch.vm.runtime, {
+      fixedInputs: () => fixedInputEditors,
+      sourceEditors: () => createSourceEditorOptions()
+    });
     try {
-      this.removeFixedEditors = registerFixedInputEditors(Scratch, fixedInputEditors);
       this.profileStore = options.profileStore ?? createIndexedDbCameraProfileStore();
       this.profileChannel = this.openProfileChannel();
       Scratch.vm.runtime[cameraSourceRuntimeKey] = this;
@@ -350,10 +349,11 @@ export class CameraSourceExtension implements TurboWarpExtension {
         conditionsGeneration: (cameraId) => this.generationOf(cameraId)
       });
       Scratch.vm.runtime[runtimeCapabilityKey] = this.capability;
-      Scratch.vm.runtime.on?.('PROJECT_STOP_ALL', this.handleProjectBoundary);
-      Scratch.vm.runtime.on?.('PROJECT_LOADED', this.handleProjectBoundary);
-      Scratch.vm.runtime.on?.('RUNTIME_DISPOSED', this.handleRuntimeDisposed);
-      Scratch.vm.runtime.on?.('PROJECT_LOADED', this.restoreEditors);
+      this.stopListening = listen(Scratch.vm.runtime, {
+        PROJECT_STOP_ALL: this.handleProjectBoundary,
+        PROJECT_LOADED: this.handleProjectBoundary,
+        RUNTIME_DISPOSED: this.handleRuntimeDisposed
+      });
     } catch (error) {
       this.dispose();
       throw error;
@@ -598,44 +598,21 @@ export class CameraSourceExtension implements TurboWarpExtension {
 
   /** Final disposal by the owner: nothing registers again after it. */
   public readonly dispose = (): void => {
-    Scratch.vm.runtime.off?.('RUNTIME_DISPOSED', this.handleRuntimeDisposed);
-    Scratch.vm.runtime.off?.('PROJECT_LOADED', this.restoreEditors);
-    this.editorsReleased = false;
-    this.removeEditors();
+    this.stopListening();
+    this.editors?.dispose();
     this.tearDown();
   };
 
   /**
    * Every project load disposes the runtime while this instance stays loaded for the next project.
-   * Only what belonged to the old project goes; the capability, the project-boundary listeners and
-   * the profile channel stay, and the editor registrations come back once the next project loads.
+   * Only what belonged to the old project goes; the capability, the listeners and the profile channel
+   * stay.
    */
   private readonly handleRuntimeDisposed = (): void => {
-    this.removeEditors();
-    this.editorsReleased = true;
     this.handleProjectBoundary();
     this.standaloneControls?.dispose();
     this.standaloneControls = null;
   };
-
-  private readonly restoreEditors = (): void => {
-    if (!this.editorsReleased) return;
-    this.editorsReleased = false;
-    try {
-      this.removeSourceEditors = registerSourceEditors(Scratch);
-      this.removeFixedEditors = registerFixedInputEditors(Scratch, fixedInputEditors);
-    } catch (error) {
-      // The VM emits PROJECT_LOADED while it loads the project, so throwing here would fail that load.
-      this.removeEditors();
-      this.editorsReleased = true;
-      console.error('The editors were not registered again:', error);
-    }
-  };
-
-  private removeEditors(): void {
-    this.removeFixedEditors();
-    this.removeSourceEditors();
-  }
 
   private tearDown(): void {
     this.stopAllCameras();
@@ -649,8 +626,6 @@ export class CameraSourceExtension implements TurboWarpExtension {
     if (runtime[runtimeCapabilityKey] === this.capability) delete runtime[runtimeCapabilityKey];
     this.profileChannel?.close();
     this.silentSwitch.release();
-    Scratch.vm.runtime.off?.('PROJECT_STOP_ALL', this.handleProjectBoundary);
-    Scratch.vm.runtime.off?.('PROJECT_LOADED', this.handleProjectBoundary);
   }
 
   private readonly handleProjectBoundary = (): void => {

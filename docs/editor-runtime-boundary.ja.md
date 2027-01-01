@@ -7,7 +7,7 @@
 | 入口・場所 | 責務 |
 | --- | --- |
 | `./runtime` / `./profile` | 従来のcamera capability、profile読取・検証。公開APIを維持する |
-| 新設 `./editor-metadata` | `cameraProfileSchemaBundles`、`cameraProfileUiSchemas`、Source/Form・固定入力の宣言、純粋callback、optional GUI登録関数 |
+| 新設 `./editor-metadata` | `cameraProfileSchemaBundles`、`cameraProfileUiSchemas`、Source/Form・固定入力の宣言、純粋callback（GUIへの登録は `@kubohiroya/turbowarp-extension-data-editor` の `registerBlockEditors` が行う。0.28.0で登録関数を外した） |
 | 既存 `./editor-schema` | 正本bundle・decode・owner検証の軽量な互換入口。削除せず維持する |
 | `Scratch.gui.blockEditors` API v1 | GUIの起動時capabilityに応じて宣言を受け取り、共通基盤でcompile・描画・保存する |
 | 共通data-editor／GUI | Ajv、Schema compile／診断、汎用JSON/YAML codec、RJSF／独自Tree、draft、保存／Cancel、transaction、Undo／Redo |
@@ -40,7 +40,7 @@ data-editor `0.2.1` は型検査・共通サービスとの開発時検証だけ
 
 ## 受け入れ条件とロールバック
 
-完了条件は、第三者runtime依存なしの公開入口、GUIなしのimport、standaloneへの編集依存混入防止、pure ownerと既存profile入力の一致、raw no-op保持、共通サービスのSchema検証、既存camera経路の回帰確認、および生成物・manifest・lockの一致である。境界テストはTypeScript ASTで生成JSのimport graphを追い、隔離packageでDOM／GUIのglobalを参照せずimportできることを確認する。Vite buildは生成chunkへdata-editor、Ajv／ajv-formats、汎用yaml、React／RJSFが入ると失敗する。
+完了条件は、第三者runtime依存なしの公開入口、GUIなしのimport、standaloneへの編集依存混入防止、pure ownerと既存profile入力の一致、raw no-op保持、共通サービスのSchema検証、既存camera経路の回帰確認、および生成物・manifest・lockの一致である。境界テストはTypeScript ASTで生成JSのimport graphを追い、隔離packageでDOM／GUIのglobalを参照せずimportできることを確認する。Vite buildは生成chunkへdata-editor、Ajv／ajv-formats、汎用yaml、React／RJSFが入ると失敗する。例外は、宣言をGUIへ渡すだけで何もimportしないdata-editorの `dist/block-editor-registration.js` で、0.28.0から各拡張の複製に代えて同梱する。
 
 問題時は共通layoutをOFFにし、必要なら既存GUI編集フラグをOFFにして再読込する。runtimeや公開契約に問題がある場合はconsumerから順に、検証済みexact pin・lock・生成物を一組で戻す。保存データの自動移行や公開済みversionの上書きは行わない。
 
