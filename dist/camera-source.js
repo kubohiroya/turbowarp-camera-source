@@ -4,7 +4,7 @@
 // By: Hiroya Kubo
 // License: MPL-2.0
 // Unsandboxed: required
-// Version: 0.27.0
+// Version: 0.27.1
 // Package: @kubohiroya/turbowarp-camera-source
 // Repository: https://github.com/kubohiroya/turbowarp-camera-source
 // Description[ja]: 1つのカメラ映像を複数のTurboWarp機能拡張で共有します。
