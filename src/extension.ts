@@ -1,8 +1,8 @@
 import {registerBlockEditors, type BlockEditorRegistration} from '@kubohiroya/turbowarp-extension-data-editor';
-import {listen} from '@kubohiroya/turbowarp-runtime-adapter/extension';
+import {isJapanese, listen} from '@kubohiroya/turbowarp-runtime-adapter/extension';
 import {createStandaloneCameraControlsHost} from './standalone-camera-controls-host.js';
 import {createCameraControls, type CameraControlsOptions} from './camera-controls.js';
-import {fixedInputEditors} from './fixed-input-editors.js';
+import {createFixedInputEditors} from './fixed-input-editors.js';
 import {createSourceEditorOptions} from './source-editors.js';
 import {extensionConfig} from './config';
 import definitions from './block-definitions.json';
@@ -325,7 +325,7 @@ export class CameraSourceExtension implements TurboWarpExtension {
 
   public constructor(options: CameraSourceExtensionOptions = {}) {
     this.editors = registerBlockEditors(Scratch, Scratch.vm.runtime, {
-      fixedInputs: () => fixedInputEditors,
+      fixedInputs: () => createFixedInputEditors(isJapanese(Scratch)),
       sourceEditors: () => createSourceEditorOptions()
     });
     try {

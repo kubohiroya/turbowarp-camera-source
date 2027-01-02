@@ -4,7 +4,7 @@
 // By: Hiroya Kubo
 // License: MPL-2.0
 // Unsandboxed: required
-// Version: 0.28.1
+// Version: 0.28.2
 // Package: @kubohiroya/turbowarp-camera-source
 // Repository: https://github.com/kubohiroya/turbowarp-camera-source
 // Description[ja]: 1つのカメラ映像を複数のTurboWarp機能拡張で共有します。
@@ -16,6 +16,7 @@
 function requireUnsandboxed({ extensions }, { name, unsandboxed }) {
 	if (unsandboxed && !extensions.unsandboxed) throw new Error(`${name} must run unsandboxed. When TurboWarp asks to load it, choose to run it without the sandbox.`);
 }
+var isJapanese = ({ translate }) => /^ja(?:-|$)/i.test(translate?.language ?? "");
 /** Listens until the returned function is called. Does nothing without a runtime. */
 function listen(runtime, listeners) {
 	for (const [event, listener] of Object.entries(listeners)) runtime?.on?.(event, listener);
@@ -1070,11 +1071,22 @@ var flips = [
 	"both"
 ];
 var known = (value) => flips.some((flip) => flip === value);
+/** What the editing form calls the input. The saved values stay the same in both languages. */
+var previewFlipText = {
+	ja: {
+		label: "映像の反転",
+		help: "horizontal は左右、vertical は上下、both は両方を反転します。none は反転しません。"
+	},
+	en: {
+		label: "Preview flip",
+		help: "horizontal swaps left and right, vertical swaps top and bottom, both does both, and none does neither."
+	}
+};
 /**
 * `./editor-metadata` publishes this declaration without importing any package, so it does not use
 * the shared binding of the data editor. Device and session prerequisites remain runtime behavior.
 */
-var fixedInputEditors = [{
+var createFixedInputEditors = (japanese) => [{
 	apiVersion: 1,
 	extensionId,
 	editorId: "showCameraPreview-fixed",
@@ -1091,7 +1103,7 @@ var fixedInputEditors = [{
 		argument: "PREVIEW_FLIP",
 		schemaBundle: fixedInputBundle("showCameraPreview", "PREVIEW_FLIP"),
 		control: {
-			label: "PREVIEW_FLIP",
+			...previewFlipText[japanese ? "ja" : "en"],
 			kind: "enum",
 			choices: flips.map((value) => ({ value }))
 		},
@@ -1103,6 +1115,7 @@ var fixedInputEditors = [{
 		validateCandidate: (candidate) => known(candidate) ? [] : [{ message: "Invalid fixed input." }]
 	}]
 }];
+createFixedInputEditors(false);
 var camera_intrinsics_v1_default = {
 	$schema: "https://json-schema.org/draft/2020-12/schema",
 	$id: "https://kubohiroya.github.io/turbowarp-camera-source/schema/camera-intrinsics-v1.json",
@@ -4504,7 +4517,7 @@ var CameraSourceExtension = class {
 			this.storedProfileOutcomes.clear();
 		};
 		this.editors = registerBlockEditors(Scratch, Scratch.vm.runtime, {
-			fixedInputs: () => fixedInputEditors,
+			fixedInputs: () => createFixedInputEditors(isJapanese(Scratch)),
 			sourceEditors: () => createSourceEditorOptions()
 		});
 		try {

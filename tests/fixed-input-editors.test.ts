@@ -5,7 +5,7 @@ import {createFixedInputEditor, registerBlockEditors} from '@kubohiroya/turbowar
 import type {FixedBlockSnapshot, FixedInputEditorOptions, FixedInputDraft, JsonValue, LiteralValue, ArgumentSlot} from '@kubohiroya/turbowarp-extension-data-editor';
 import {compileSchemaBundle} from '@kubohiroya/turbowarp-extension-data-editor/schema';
 import {createBlockEditorService} from '@kubohiroya/turbowarp-extension-data-editor/rjsf';
-import {fixedInputEditors} from '../src/fixed-input-editors.js';
+import {createFixedInputEditors, fixedInputEditors} from '../src/fixed-input-editors.js';
 import document from '../schemas/block-editor-fixed-inputs.schema.json' with {type:'json'};
 import definitions from '../src/block-definitions.json' with {type:'json'};
 const targets = {"editable": ["showCameraPreview.PREVIEW_FLIP"], "readonly": []};
@@ -122,4 +122,10 @@ it('does not fail the project load when the editors cannot be registered again',
     refuse = false;emit('RUNTIME_DISPOSED');emit('PROJECT_LOADED');
     expect(live.size).toBe(count);
   } finally {error.mockRestore();vi.unstubAllGlobals();}
+});
+
+it('names the preview flip in the editor language and keeps its choices',()=>{
+ const control=(japanese:boolean)=>createFixedInputEditors(japanese)[0]!.bindings[0]!.control!;
+ expect(control(true).label).toBe('映像の反転');expect(control(false).label).toBe('Preview flip');
+ expect(control(true).choices).toEqual(control(false).choices);
 });
