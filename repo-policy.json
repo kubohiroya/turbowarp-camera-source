@@ -1,14 +1,35 @@
 {
-  "profile": "capability-extension",
-  "packageName": "@kubohiroya/turbowarp-camera-source",
-  "extensionId": "kubohiroyacamerasource",
-  "standaloneBundle": "dist/camera-source.js",
-  "manifest": "dist/extension-manifest.json",
-  "readmes": {
-    "english": "README.md",
-    "japanese": "README.ja.md"
+  "schemaVersion": 1,
+  "productName": "TurboWarp Camera Source",
+  "packageType": "extension",
+  "author": {
+    "name": "Hiroya Kubo",
+    "email": "hiroya@cuc.ac.jp",
+    "url": "https://github.com/kubohiroya"
   },
-  "license": "MPL-2.0",
-  "node": "^22.18.0 || >=24",
-  "packageManager": "pnpm@12.31.0"
+  "repository": "kubohiroya/turbowarp-camera-source",
+  "licensePolicy": "mpl-2.0",
+  "readmeLanguages": [
+    "en",
+    "ja"
+  ],
+  "canonicalReadme": "README.md",
+  "localizedReadmes": {
+    "ja": "README.ja.md"
+  },
+  "extensionId": "kubohiroyacamerasource",
+  "node": {
+    "minimum": "24",
+    "range": "^22.18.0 || >=24"
+  },
+  "packageManager": "pnpm@12.31.0",
+  "requiredFiles": [
+    "README.md",
+    "README.ja.md",
+    "LICENSE"
+  ],
+  "migrationChecklist": [
+    "Keep the extension ID and the shared camera API that other extensions call.",
+    "Run pnpm run check before publishing generated artifacts."
+  ]
 }
