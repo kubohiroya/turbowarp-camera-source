@@ -1,48 +1,9 @@
+// What only this extension needs. `turbowarp-extension-tools repo check` runs first and checks
+// what the whole family shares.
 import { readdir, readFile } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
-
-interface RepoPolicy {
-  profile: string;
-  packageName: string;
-  extensionId: string;
-  standaloneBundle: string;
-  manifest: string;
-  readmes: {
-    english: string;
-    japanese: string;
-  };
-  license: string;
-  node: string;
-  packageManager: string;
-}
-
-interface PackageMetadata {
-  name: string;
-  version: string;
-  description?: string;
-  author?: string;
-  license?: string;
-  homepage?: string;
-  packageManager?: string;
-  engines?: {node?: string};
-  repository?: {url?: string};
-  bugs?: {url?: string};
-  files?: string[];
-  scripts?: Record<string, string>;
-}
-
-interface ExtensionManifest {
-  formatVersion: number;
-  id: string;
-  blocks: {
-    opcode: string;
-    blockType: string;
-    arguments: {id: string; type: string}[];
-  }[];
-  menus: unknown[][];
-}
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -50,7 +11,7 @@ async function readText(path: string): Promise<string> {
   return readFile(resolve(projectRoot, path), "utf8");
 }
 
-async function readJson<T = unknown>(path: string): Promise<T> {
+async function readJson<T>(path: string): Promise<T> {
   return JSON.parse(await readText(path)) as T;
 }
 
@@ -85,19 +46,11 @@ async function collectTextFiles(directory: string, files: string[] = []): Promis
   return files;
 }
 
-const [
-  manifest,
-  policy,
-  extensionManifest,
-  readme,
-  japaneseReadme,
-  englishPage,
-  japanesePage,
-  license,
-] = await Promise.all([
-    readJson<PackageMetadata>("package.json"),
-    readJson<RepoPolicy>("repo-policy.json"),
-    readJson<ExtensionManifest>("dist/extension-manifest.json"),
+const [manifest, policy, extensionManifest, readme, japaneseReadme, englishPage, japanesePage, license] =
+  await Promise.all([
+    readJson<{ name: string; version: string }>("package.json"),
+    readJson<{ extensionId: string }>("repo-policy.json"),
+    readJson<{ id: string }>("dist/extension-manifest.json"),
     readText("README.md"),
     readText("README.ja.md"),
     readText("docs/index.html"),
@@ -105,50 +58,15 @@ const [
     readText("LICENSE"),
   ]);
 
-if (policy.profile !== "capability-extension") {
-  throw new Error("repo-policy.json has an unexpected profile.");
-}
-if (policy.packageName !== manifest.name) {
-  throw new Error("repo-policy.json packageName must match package.json name.");
-}
-// One declaration, used for both the manifest check and the pinned CDN URL below. They were two
-// literals and the message quoted a third, older one, so a bump could -- and did -- leave the three
-// disagreeing about which version this repository is on.
-const releaseVersion = "0.28.2";
-
-if (manifest.version !== releaseVersion) {
-  throw new Error(`package.json version must be ${releaseVersion}.`);
-}
-if (manifest.license !== policy.license) {
-  throw new Error("package.json license must match repo-policy.json.");
-}
-if (manifest.packageManager !== policy.packageManager) {
-  throw new Error("package.json packageManager must match repo-policy.json.");
-}
-if (manifest.engines?.node !== policy.node) {
-  throw new Error("package.json engines.node must match repo-policy.json.");
+if (manifest.name !== "@kubohiroya/turbowarp-camera-source") {
+  throw new Error("package.json has an unexpected name.");
 }
 if (extensionManifest.id !== policy.extensionId) {
   throw new Error("dist/extension-manifest.json has an unexpected extension ID.");
 }
 
-for (const requiredFile of [
-  "dist/",
-  "README.md",
-  "README.ja.md",
-  "LICENSE",
-]) {
-  if (!manifest.files?.includes(requiredFile)) {
-    throw new Error(`package.json files must include ${requiredFile}.`);
-  }
-}
-
-requireText(license, "Mozilla Public License Version 2.0", "LICENSE");
-requireText(license, "9. Miscellaneous", "LICENSE");
 // The human-facing product name. The repository slug, the npm package and the extension ID keep
 // their hyphens and are code; this is the name a reader sees, and it is three words (#1).
-requireText(readme, "# TurboWarp Camera Source", "README.md");
-requireText(japaneseReadme, "# TurboWarp Camera Source", "README.ja.md");
 requireText(englishPage, "TurboWarp Camera Source", "docs/index.html");
 requireText(japanesePage, "TurboWarp Camera Source", "docs/ja/index.html");
 for (const [text, file] of [
@@ -161,23 +79,18 @@ for (const [text, file] of [
     throw new Error(`${file} writes the product name as TurboWarp-Camera-Source.`);
   }
 }
-// The family's switcher: both languages named on one line, only the other one linked, and the
-// current one left as plain text. The TurboWarp Plus package list reads every repository's README
-// this way, so a repository that bolds its own language reads differently from the rest of the
-// family. The convention and its own check live in the extension template
-// (kubohiroya/turbowarp-extension-template#41); these two strings are the same ones it enforces.
+// The family's switcher, which the TurboWarp Plus package list reads
+// (kubohiroya/turbowarp-extension-template#41).
 requireText(readme, "English | [日本語](README.ja.md)", "README.md");
 requireText(japaneseReadme, "[English](README.md) | 日本語", "README.ja.md");
-requireText(readme, "SPDX-License-Identifier: MPL-2.0", "README.md");
-requireText(
-  japaneseReadme,
-  "SPDX-License-Identifier: MPL-2.0",
-  "README.ja.md",
-);
 
-const cdnUrl = `https://cdn.jsdelivr.net/npm/@kubohiroya/turbowarp-camera-source@${releaseVersion}/dist/camera-source.js`;
-requireText(readme, cdnUrl, "README.md");
-requireText(japaneseReadme, cdnUrl, "README.ja.md");
+requireText(license, "9. Miscellaneous", "LICENSE");
+
+const cdnUrl = `https://cdn.jsdelivr.net/npm/${manifest.name}@${manifest.version}/dist/camera-source.js`;
+for (const [text, file] of [[readme, "README.md"], [japaneseReadme, "README.ja.md"]] as const) {
+  requireText(text, "SPDX-License-Identifier: MPL-2.0", file);
+  requireText(text, cdnUrl, file);
+}
 
 const bundle = await readText("dist/camera-source.js");
 
